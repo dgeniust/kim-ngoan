@@ -10,12 +10,19 @@ import type { IsoDateTime, Paginated, PaginationQuery, SiteType } from "./common
 
 /** Item of the public product list (no `long_description`, no `image_items`). */
 export interface ProductListItem {
+  /**
+   * `false` = draft: visible only in the admin. The public list/detail API returns drafts too (no filter yet),
+   * so the website hides them itself (lib/products/server.ts). Older records may omit it → treat as published.
+   */
+  is_published?: boolean;
   id: number;
   site_type: SiteType;
   name: string;
   slug: string;
   category_id: number;
   short_description: string;
+  /** Free-text label, max 100 chars, `""` when none (e.g. "Bán chạy", "Hàng mới"). Shown as a badge. */
+  flag?: string;
   /** Short-lived presigned GET URLs (~960 s). Never persist them. `[]` when the product has no image. */
   images: string[];
   created_at: IsoDateTime;
@@ -78,6 +85,10 @@ export interface ProductCreateInput {
   short_description: string;
   /** Required, may be empty. */
   long_description: string;
+  /** Optional label, max 100 chars (`""` = none). */
+  flag?: string;
+  /** Default `true` on the backend. `false` = draft (e.g. products imported from Excel). */
+  is_published?: boolean;
   /** Up to 10 files, each <= 5 000 000 bytes (JPEG/PNG/GIF/WebP/AVIF). */
   images?: File[];
 }
@@ -96,6 +107,10 @@ export interface ProductUpdateInput {
   category_id?: number;
   short_description?: string;
   long_description?: string;
+  /** Omitted = keep, `""` = remove the label. */
+  flag?: string;
+  /** Omit to keep the current state. */
+  is_published?: boolean;
   images?: File[];
   image_plan?: ImagePlanItem[];
 }

@@ -22,10 +22,14 @@ export type Product = {
   crops: string[];
   /** Long description as rich-text HTML (backend `long_description`; legacy plain text is converted). */
   description: string;
+  /** Label from the backend `flag` ("Bán chạy", "Hàng mới"…), shown as a badge top-left. */
+  flag?: string;
   featured?: boolean;
   isNew?: boolean;
   /** Backend product id (set when the product comes from the API). */
   beId?: number;
+  /** `false` = draft (admin only). Public getters never return drafts. */
+  published?: boolean;
   /** Category name embedded in the backend payload (saves a category lookup). */
   categoryName?: string;
 };

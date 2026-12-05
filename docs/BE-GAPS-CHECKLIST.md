@@ -18,8 +18,8 @@ Khi backend bổ sung một trường: thêm trường đó vào `src/types/api/
 | 5 | `uses` – công dụng | string[] | Chi tiết (mục Công dụng) | ☐ |
 | 6 | `usage` – hướng dẫn sử dụng | string[] | Chi tiết (mục Hướng dẫn sử dụng) | ☐ |
 | 7 | `crops` – cây trồng phù hợp | string[] | Chi tiết, nhãn NPK, khối chọn theo cây trồng, tìm kiếm | ☐ |
-| 8 | `featured` – bán chạy | boolean | Nhãn "Bán chạy", sắp xếp khối nổi bật | ☐ |
-| 9 | `is_new` – hàng mới | boolean | Nhãn "Mới", sắp xếp "Mới nhất" | ☐ |
+| 8 | `featured` – bán chạy | → thay bằng `flag` (chuỗi tự nhập ≤ 100 ký tự) | Nhãn góc trên trái thẻ + ảnh chi tiết; sản phẩm có nhãn lên trước ở "Nổi bật" | ☑ (05/12/2026) |
+| 9 | `is_new` – hàng mới | → dùng `flag` chứa chữ "mới" | Nhãn "Hàng mới", sắp xếp "Mới nhất" | ☑ (05/12/2026) |
 
 ## 2. Sản phẩm lốp xe (`site_type = 3`) / sắt thép (`site_type = 2`)
 
@@ -31,7 +31,7 @@ Khi backend bổ sung một trường: thêm trường đó vào `src/types/api/
 | 13 | `specs` – bảng thông số | {name, value}[] | Chi tiết (Thông số kỹ thuật), thẻ lốp (tải, tốc độ), máy tính khối lượng thép | ☐ |
 | 14 | `highlights` – điểm nổi bật | string[] | Chi tiết | ☐ |
 | 15 | `art` – kiểu hình minh hoạ khi chưa có ảnh | enum (`tyre`, `rebar`, …) | Hiện dùng mặc định theo chuyên trang | ☐ |
-| 16 | `featured`, `is_new` | boolean | Nhãn thẻ sản phẩm, khối bán chạy | ☐ |
+| 16 | `featured`, `is_new` | → `flag` (chuỗi) | Nhãn thẻ sản phẩm, khối bán chạy | ☑ (05/12/2026) |
 
 ## 3. Danh mục (cả 3 chuyên trang)
 
@@ -111,3 +111,10 @@ KN_ADMIN_USER=admin KN_ADMIN_PASS='<mật khẩu>' node tools/api-smoke/check.mj
 - [ ] **Tự động xoá lời nhắn liên hệ sau 06 tháng** (job định kỳ, vd hằng ngày `DELETE … WHERE created_at < now() - interval '6 months'`).
   Chính sách bảo mật trên web đã cam kết điều này; hiện admin phải bấm nút xoá ở trang Lời nhắn liên hệ.
 - [ ] (Tuỳ chọn) trường riêng `consent_version` cho lời nhắn – hiện lưu trong `content` ("Chính sách bảo mật: Đã đồng ý (bản …)").
+
+## Đề xuất thêm (05/12/2026 – sản phẩm nháp)
+
+- [ ] `GET /api/v1/products` và `/products/{slug}` công khai **không trả sản phẩm nháp** (hoặc thêm `?is_published=true`);
+  thêm bộ lọc `is_published` cho admin. Hiện web tự lọc, nhưng ai gọi API trực tiếp vẫn thấy nháp.
+- [ ] API cập nhật / tạo hàng loạt (vd `PATCH /admin/products/publish` nhận danh sách id) – hiện web gọi từng sản phẩm.
+- [ ] API sao chép ảnh giữa sản phẩm (nhân bản không phải tải lại ảnh).

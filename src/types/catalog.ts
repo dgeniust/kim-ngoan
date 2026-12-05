@@ -23,10 +23,14 @@ export type CatalogProduct = {
   art: ArtKind;
   /** Real photos (in /public). Photos win over `art` when present. */
   images?: string[];
+  /** Label from the backend `flag` ("Bán chạy", "Hàng mới"…), shown as a badge top-left. */
+  flag?: string;
   featured?: boolean;
   isNew?: boolean;
   /** Backend product id (set when the product comes from the API). */
   beId?: number;
+  /** `false` = draft (admin only). Public getters never return drafts. */
+  published?: boolean;
   /** Category name embedded in the backend payload (saves a category lookup). */
   categoryName?: string;
 };

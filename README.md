@@ -250,6 +250,13 @@ read state, period and exact phone, auto mark-as-read on open, mark unread, dele
 itself (every 60 s, visible tab only); the sidebar unread badge loads once and again when the admin comes back to the
 tab after 5 min. Admin calls go straight to the backend with the bearer token.
 
+**Drafts, bulk publish, duplicate, Excel import (products).** `is_published=false` = draft. The public API returns
+drafts too, so every public getter in `lib/products/server.ts` filters them (lists, detail → 404, sitemap); the admin uses
+`getAdmin…`. Admin → Sản phẩm has tabs Tất cả / Đã đăng / Nháp, multi-select with "Đăng công khai" / "Chuyển về nháp",
+and a "Nhân bản" action (copies fields, descriptions and photos into a new draft). `/admin/san-pham/nhap-excel` downloads
+the standard template and imports up to 500 rows as drafts after checking every row (`lib/admin/product-import.ts`,
+`lib/admin/xlsx.ts`). Deploy the website before creating drafts on the backend – older builds would show them.
+
 **Short vs long description (product).** The backend has two strings (doc §3): `short_description` – in the list and
 detail API – is shown on every product card and at the top of the detail page; `long_description` – **only in the
 detail API** – is shown in the "Mô tả sản phẩm / Chi tiết sản phẩm" block of the detail page (hidden when empty).
@@ -263,6 +270,11 @@ real backend with `KN_ADMIN_USER=… KN_ADMIN_PASS=… node tools/api-smoke/chec
 
 Public reads are cached with tags (`products`/`news` 1 h, `common` 300 s, `categories` 600 s) and expired right
 after every admin write (the browser asks the website through the token-checked `refreshPublicCacheAction`).
+
+**Product label (`flag`)**: free text ≤ 100 chars set in the admin product form (suggestions: *Bán chạy, Hàng mới,
+Nổi bật, Khuyến mãi, Chính hãng, Sắp hết hàng*). Drawn by `components/shared/product-flag.tsx` in the top-left corner of
+every product card and of the detail photo; colour by meaning (orange popular, green new, red promotion…). Labelled
+products sort first in "Nổi bật"; a label containing "mới" also counts for "Mới nhất" (`lib/backend/catalog.server.ts`).
 
 **Backend photos – `/media/…`** (details: [`docs/ANH-MEDIA.md`](./docs/ANH-MEDIA.md)). The backend returns presigned
 bucket links that expire after 16 min and change signature on every signing, which made every cache miss (slow first
@@ -376,7 +388,7 @@ Checked on a production build against the real backend:
 | 1 | Set `NEXT_PUBLIC_SITE_URL` on Vercel (canonical, sitemap) | Dev / deploy |
 | 2 | Generic image upload API → upload photos from the computer into news bodies (today: by link) | Backend |
 | 3 | Set `CRON_SECRET` on Vercel, then call `/api/media/warm` once after deploy (pre-resizes every photo) – `docs/ANH-MEDIA.md` | Dev / deploy |
-| 4 | Fields still missing in the backend (`TODO(BE)`: brand, SKU, featured/new badges, specs, excerpt/author/tags of news…) – list in `docs/BE-GAPS-CHECKLIST.md` | Backend → then un-comment the UI |
+| 4 | Fields still missing in the backend (`TODO(BE)`: brand, SKU, specs, excerpt/author/tags of news…) – list in `docs/BE-GAPS-CHECKLIST.md` | Backend → then un-comment the UI |
 | 5 | Real content: phone numbers, address, Zalo/Facebook, map, products, photos, stories (`TODO(client)` in `src/constants/*`, `lib/verticals.ts`, `lib/content/default-content.ts`) | Client |
 | 6 | Replace stock Unsplash/Mixkit media with real shop photos; host remote videos locally | Client / dev |
 | 7 | Google Search Console token + submit sitemap | Client / dev |

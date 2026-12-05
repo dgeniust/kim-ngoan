@@ -1,6 +1,10 @@
 /**
  * Hub menu (header with dropdowns + footer "Quick links").
  * `spy` = section id on the home page: the menu item is underlined while that section is in view.
+ *
+ * ⚠ Editable in Admin → Nội dung website → "Menu trang chủ (hub)". The saved value is stored in the backend under the
+ * common key "web.hub.nav" and REPLACES the values below on the website (lib/common/registry.ts). These values are
+ * only used until something is saved, or when the backend cannot be reached.
  */
 export type NavLink = { label: string; href: string; note?: string };
 export type NavSector = { id: "phanbon" | "lopxe" | "satthep"; label: string; short: string; href: string; image: string; note: string; links: NavLink[] };
@@ -64,7 +68,8 @@ export const HUB_NAV: NavItem[] = [
     links: [
       { label: "Về Kim Ngoan", href: "/#gioi-thieu", note: "Câu chuyện từ đại lý phân bón Chơn Thành" },
       { label: "Ba ngành hàng", href: "/#san-pham", note: "Phân bón, lốp xe, tôn – sắt thép" },
-      { label: "Dịch vụ kỹ thuật", href: "/phanbon/dich-vu", note: "Tư vấn tận vườn, giao hàng tận nơi" },
+      // Hidden for now (constants/hidden-pages.ts – SHOW_PB_SERVICES):
+      // { label: "Dịch vụ kỹ thuật", href: "/phanbon/dich-vu", note: "Tư vấn tận vườn, giao hàng tận nơi" },
     ],
   },
   { kind: "sectors", label: "Sản phẩm", href: "/#san-pham", spy: "san-pham", sectors: NAV_SECTORS },

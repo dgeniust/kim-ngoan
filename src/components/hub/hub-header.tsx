@@ -7,7 +7,7 @@ import { usePathname } from "next/navigation";
 import { ArrowRight, ChevronDown, Menu, Phone, X } from "lucide-react";
 import { useModalMenu } from "@/hooks/use-modal-menu";
 import { useScrolled } from "@/hooks/use-scrolled";
-import { HUB_NAV, type NavItem } from "@/constants/hub-nav";
+import type { NavItem } from "@/constants/hub-nav";
 import { telHref } from "@/lib/verticals";
 import { cn } from "@/lib/utils";
 import { DropPanel } from "./nav/drop-panel";
@@ -23,10 +23,11 @@ type HeaderCompany = {
 
 
 const ITEM =
-  "relative inline-flex h-11 items-center gap-1 px-3.5 text-body font-medium transition-colors duration-200 after:absolute after:inset-x-3.5 after:bottom-1.5 after:h-[2px] after:origin-left after:bg-hub-blue group-data-[dark]/hd:after:bg-mv-gold-soft after:transition-transform after:duration-300 after:ease-soft xl:px-4 xl:after:inset-x-4";
+  "relative inline-flex h-11 items-center gap-1 whitespace-nowrap px-2.5 text-body font-medium transition-colors duration-200 after:absolute after:inset-x-2.5 after:bottom-1.5 after:h-[2px] after:origin-left after:bg-hub-blue group-data-[dark]/hd:after:bg-mv-gold-soft after:transition-transform after:duration-300 after:ease-soft xl:px-4 xl:after:inset-x-4";
 
 
-export function HubHeader({ company: COMPANY }: { company: HeaderCompany }) {
+/** `nav` = menu from the common key "web.hub.nav" (Admin → Nội dung website), loaded by the hub layout. */
+export function HubHeader({ company: COMPANY, nav: HUB_NAV }: { company: HeaderCompany; nav: NavItem[] }) {
   const pathname = usePathname();
   const onHome = pathname === "/";
   const [open, setOpen] = useState(false);
@@ -79,7 +80,7 @@ export function HubHeader({ company: COMPANY }: { company: HeaderCompany }) {
       io.disconnect();
       window.removeEventListener("scroll", onTop);
     };
-  }, [onHome]);
+  }, [onHome, HUB_NAV]);
 
 
   // Dropdown: Escape closes and returns focus to its button; clicking outside closes it
@@ -149,19 +150,18 @@ export function HubHeader({ company: COMPANY }: { company: HeaderCompany }) {
         >
           Bỏ qua đến nội dung chính
         </a>
-        <div className="flex h-16 items-center justify-between gap-6 px-4 sm:px-6 lg:h-[76px] lg:pl-6 lg:pr-8 2xl:pl-8">
+        <div className="flex h-16 items-center justify-between gap-2 px-4 sm:gap-6 sm:px-6 lg:h-[76px] lg:gap-4 lg:pl-6 lg:pr-8 xl:gap-6 2xl:pl-8">
           {/* brand: lotus mark on the left, company name to its right – always links to the company home page */}
           <Link
             href="/"
-            aria-label={`${COMPANY.prefix} ${COMPANY.name} – Trang chủ`}
             className="group flex shrink-0 items-center gap-3 rounded-md text-hub-ink transition-colors group-data-[dark]/hd:text-white lg:gap-3.5"
           >
-            <BrandMark eager className="h-10 lg:h-12" />
+            <BrandMark eager className="h-9 min-[375px]:h-10 lg:h-12" />
             <span className="flex flex-col gap-1.5">
               <span className="block logo-prefix text-hub-ink-soft group-data-[dark]/hd:text-white/75">
-                {COMPANY.prefix}
+                {COMPANY.prefix}{" "}
               </span>
-              <span className="block text-[1.375rem] font-extrabold uppercase leading-none tracking-[0.01em] transition-transform duration-300 ease-soft group-hover:-translate-y-px lg:text-[1.75rem]">{COMPANY.name}</span>
+              <span className="block text-[1.2rem] font-extrabold uppercase leading-none tracking-[0.01em] min-[375px]:text-[1.375rem] transition-transform duration-300 ease-soft group-hover:-translate-y-px lg:text-[1.75rem]">{COMPANY.name}<span className="sr-only"> – Trang chủ</span></span>
             </span>
           </Link>
 
@@ -230,7 +230,7 @@ export function HubHeader({ company: COMPANY }: { company: HeaderCompany }) {
             </ul>
           </nav>
 
-          <div className="hidden items-center gap-5 lg:flex">
+          <div className="hidden items-center gap-5 lg:flex lg:shrink-0">
             <a
               href={telHref(COMPANY.hotline)}
               className="group hidden items-center gap-2 text-body font-semibold tabular-nums text-hub-ink group-data-[dark]/hd:text-white xl:inline-flex"
@@ -243,7 +243,7 @@ export function HubHeader({ company: COMPANY }: { company: HeaderCompany }) {
             </a>
             <Link
               href="/#lien-he"
-              className="group inline-flex h-11 items-center gap-2 rounded-md bg-hub-blue px-5 text-body font-medium text-white transition-colors duration-200 hover:bg-hub-blue-hover"
+              className="group inline-flex h-11 items-center gap-2 whitespace-nowrap rounded-md bg-hub-blue px-4 text-body font-medium text-white xl:px-5 transition-colors duration-200 hover:bg-hub-blue-hover"
             >
               Liên hệ ngay{" "}
               <ArrowRight
@@ -273,7 +273,7 @@ export function HubHeader({ company: COMPANY }: { company: HeaderCompany }) {
         />
       </header>
 
-      {open && <MobileMenu hotline={COMPANY.hotline} onNavigate={closeAll} />}
+      {open && <MobileMenu nav={HUB_NAV} hotline={COMPANY.hotline} onNavigate={closeAll} />}
     </>
   );
 }

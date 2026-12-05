@@ -20,9 +20,14 @@ export type Product = {
   uses: string[];
   usage: string[];
   crops: string[];
-  description: string[];
+  /** Long description as rich-text HTML (backend `long_description`; legacy plain text is converted). */
+  description: string;
   featured?: boolean;
   isNew?: boolean;
+  /** Backend product id (set when the product comes from the API). */
+  beId?: number;
+  /** Category name embedded in the backend payload (saves a category lookup). */
+  categoryName?: string;
 };
 
 export type ArticleSection = "gioi-thieu" | "dich-vu" | "tin-tuc";
@@ -45,4 +50,6 @@ export type Article = {
   readingMinutes: number;
   tags: string[];
   content: ArticleBlock[];
+  /** News body as rich-text HTML (sanitized before it reaches a page). Takes precedence over `content`. */
+  html?: string;
 };

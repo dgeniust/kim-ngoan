@@ -3,7 +3,7 @@
 import { useId, useState, useSyncExternalStore } from "react";
 import { ClipboardList, MessageCircle, Phone, Plus, Trash2 } from "lucide-react";
 import { useNotify } from "@/hooks/use-notify";
-import { BAR_LENGTH, STEEL_PER_M2, STEEL_SPLIT, kgPerM } from "@/constants/vertical-extras";
+import { kgPerM, type SteelCalc } from "@/constants/vertical-extras";
 import { telHref } from "@/lib/verticals";
 import { cn } from "@/lib/utils";
 
@@ -46,7 +46,9 @@ const INPUT = "h-11 w-full rounded-lg border border-v-line bg-v-bg px-3.5 text-l
  * Right side: the list + total weight + send a quote request (prices are quoted at the time, never listed).
  * The list is kept in the browser so it survives a return visit.
  */
-export function SteelCart({ products, phone, zalo }: { products: CartProduct[]; phone: string; zalo: string }) {
+/** `calc` = estimate factors from the common key "web.satthep.calculator" (Admin → Nội dung website). */
+export function SteelCart({ calc, products, phone, zalo }: { calc: SteelCalc; products: CartProduct[]; phone: string; zalo: string }) {
+  const { perM2: STEEL_PER_M2, split: STEEL_SPLIT, barLength: BAR_LENGTH } = calc;
   const id = useId();
   const n = useNotify();
   const stored = useSyncExternalStore(subscribe, read, () => null);
@@ -159,7 +161,7 @@ export function SteelCart({ products, phone, zalo }: { products: CartProduct[]; 
                 type="button"
                 disabled={!total}
                 onClick={() => add(STEEL_SPLIT.map((s) => ({ label: `Thép ${s.label}`, qty: `≈ ${fmt((mid * s.share) / 1000, 2)} tấn`, kg: Math.round(mid * s.share) })))}
-                className="mt-6 inline-flex h-11 items-center gap-2 rounded-full bg-v-accent px-5 text-body font-semibold text-v-on-accent transition-colors hover:bg-v-accent-hover disabled:opacity-40"
+                className="mt-6 inline-flex h-11 max-w-full items-center gap-2 whitespace-nowrap rounded-full bg-v-accent px-4 text-small font-semibold min-[375px]:px-5 min-[375px]:text-body text-v-on-accent transition-colors hover:bg-v-accent-hover disabled:opacity-40"
               >
                 <Plus className="size-4" aria-hidden /> Thêm 4 nhóm vào danh sách
               </button>
@@ -195,7 +197,7 @@ export function SteelCart({ products, phone, zalo }: { products: CartProduct[]; 
                   </div>
                 ))}
               </dl>
-              <button type="button" disabled={!bars} onClick={() => add([{ label: `Thép thanh vằn Ø${d}`, qty: `${fmt(bars)} cây`, kg: Math.round(barKg) }])} className="mt-6 inline-flex h-11 items-center gap-2 rounded-full bg-v-accent px-5 text-body font-semibold text-v-on-accent transition-colors hover:bg-v-accent-hover disabled:opacity-40">
+              <button type="button" disabled={!bars} onClick={() => add([{ label: `Thép thanh vằn Ø${d}`, qty: `${fmt(bars)} cây`, kg: Math.round(barKg) }])} className="mt-6 inline-flex h-11 max-w-full items-center gap-2 whitespace-nowrap rounded-full bg-v-accent px-4 text-small font-semibold min-[375px]:px-5 min-[375px]:text-body text-v-on-accent transition-colors hover:bg-v-accent-hover disabled:opacity-40">
                 <Plus className="size-4" aria-hidden /> Thêm Ø{d} × {fmt(bars)} cây
               </button>
               <p className="mt-4 text-caption text-v-mute">Theo công thức lý thuyết d² × 0,00617 kg/m; barem từng nhà máy có thể chênh vài phần trăm.</p>
@@ -223,7 +225,7 @@ export function SteelCart({ products, phone, zalo }: { products: CartProduct[]; 
                 type="button"
                 disabled={!prod || !qty}
                 onClick={() => prod && add([{ label: prod.name, qty: `${fmt(qty)} ${prod.unit}`, kg: prod.kgPerUnit ? Math.round(prod.kgPerUnit * qty) : undefined }])}
-                className="mt-6 inline-flex h-11 items-center gap-2 rounded-full bg-v-accent px-5 text-body font-semibold text-v-on-accent transition-colors hover:bg-v-accent-hover disabled:opacity-40"
+                className="mt-6 inline-flex h-11 max-w-full items-center gap-2 whitespace-nowrap rounded-full bg-v-accent px-4 text-small font-semibold min-[375px]:px-5 min-[375px]:text-body text-v-on-accent transition-colors hover:bg-v-accent-hover disabled:opacity-40"
               >
                 <Plus className="size-4" aria-hidden /> Thêm vào danh sách
               </button>

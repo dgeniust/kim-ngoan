@@ -3,7 +3,7 @@ import { ArrowRight, ArrowUpRight, Clock, MapPin, Phone } from "lucide-react";
 import { Kicker } from "@/components/shared/kicker";
 import { Reveal } from "@/components/shared/reveal";
 import { SmartImage } from "@/components/shared/smart-image";
-import { SATTHEP_COPY, SATTHEP_MEDIA } from "@/constants/satthep-media";
+import { getWebContent } from "@/lib/common/server";
 import type { CatalogCategory, CatalogContent, CatalogProduct, NewsItem } from "@/types/catalog";
 import { formatDate, formatOpeningHours } from "@/lib/format";
 import { getSettings } from "@/lib/settings/server";
@@ -62,7 +62,8 @@ export async function SatThepHome({
   brands: string[];
   news: NewsItem[];
 }) {
-  const { COMPANY } = await getSettings();
+  // photos/videos/copy ("web.satthep.media") and steel estimate factors ("web.satthep.calculator"): Admin → Nội dung website
+  const [{ COMPANY }, { media: SATTHEP_MEDIA, copy: SATTHEP_COPY }, steelCalc] = await Promise.all([getSettings(), getWebContent("web.satthep.media"), getWebContent("web.satthep.calculator")]);
   const { hero, sections: sec, quote } = content;
   const base = vertical.base;
   const today = new Intl.DateTimeFormat("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "Asia/Ho_Chi_Minh" }).format(new Date());
@@ -152,7 +153,7 @@ export async function SatThepHome({
       <section id="vat-tu-cua-ban" aria-labelledby="tinh-thep-title" className="scroll-mt-24 py-16 md:py-24">
         <Container>
           <VSectionHead id="tinh-thep-title" no="01" kicker="Danh sách vật tư" title={<Headline h={sec.tool} />} lead={sec.tool?.subtitle} />
-          <SteelCart products={allProducts.map(cartUnit)} phone={vertical.phone} zalo={COMPANY.zalo} />
+          <SteelCart calc={steelCalc} products={allProducts.map(cartUnit)} phone={vertical.phone} zalo={COMPANY.zalo} />
         </Container>
       </section>
 
@@ -323,7 +324,7 @@ export async function SatThepHome({
                     <Link href={n.href} className="text-h4 font-semibold tracking-[-0.02em] text-v-fg after:absolute after:inset-0 after:content-[''] group-hover:underline">
                       {n.title}
                     </Link>
-                    <span className="mt-1 line-clamp-1 block text-small text-v-mute">{n.excerpt}</span>
+                    {/* TODO(BE): <span className="mt-1 line-clamp-1 block text-small text-v-mute">{n.excerpt}</span> */}
                   </span>
                   <span className="text-caption tabular-nums text-v-mute">
                     {formatDate(n.date)} · {n.readingMinutes} phút
@@ -340,7 +341,7 @@ export async function SatThepHome({
       <section aria-labelledby="cta-title" className="py-16 md:py-24">
         <Container>
           <div className="grid items-end gap-8 rounded-2xl border-t-4 border-[#d07a4c] bg-v-island p-8 text-v-on-island sm:p-12 lg:grid-cols-12 lg:p-14">
-            <div className="lg:col-span-7">
+            <div className="min-w-0 lg:col-span-7">
               <Kicker no="—" className="text-white">
                 Liên hệ
               </Kicker>
@@ -349,9 +350,9 @@ export async function SatThepHome({
                 {content.cta.description} {vertical.contactLabel}.
               </p>
             </div>
-            <div className="flex flex-col gap-2 lg:col-span-4 lg:col-start-9">
-              <a href={telHref(vertical.phone)} className="flex items-center justify-between gap-3 rounded-xl bg-v-on-island px-6 py-5 text-v-island transition-opacity hover:opacity-90">
-                <span className="text-h2 font-semibold tabular-nums tracking-[-0.03em]">{vertical.phone}</span>
+            <div className="flex min-w-0 flex-col gap-2 lg:col-span-4 lg:col-start-9">
+              <a href={telHref(vertical.phone)} className="flex items-center justify-between gap-3 rounded-xl bg-v-on-island px-5 py-4 text-v-island transition-opacity hover:opacity-90 sm:px-6 sm:py-5">
+                <span className="text-[clamp(1.375rem,6.5vw,2rem)] font-semibold tabular-nums tracking-[-0.03em] lg:text-h2">{vertical.phone}</span>
                 <Phone className="size-6" aria-hidden />
               </a>
               <Link href={`${base}/lien-he`} className="flex h-13 items-center justify-between gap-3 rounded-xl border border-white/20 px-5 text-body font-medium transition-colors hover:bg-white/10">

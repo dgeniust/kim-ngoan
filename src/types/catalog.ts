@@ -4,7 +4,7 @@ import type { ArticleBlock } from "@/types/phanbon";
 /** Vector illustration kind (see components/shared/product-art.tsx) – used when no real photo exists. */
 export type ArtKind = "tyre" | "tyre-at" | "tyre-truck" | "rebar" | "ibeam" | "pipe" | "box" | "roofing" | "coil" | "plate";
 
-export type CatalogCategory = { slug: string; name: string; description: string; art: ArtKind };
+export type CatalogCategory = { slug: string; name: string; description: string; art: ArtKind; /** slug of the parent category (backend `parent_id`), if any */ parent?: string };
 
 export type CatalogProduct = {
   site: CatalogSite;
@@ -18,12 +18,17 @@ export type CatalogProduct = {
   keySpec: string;
   specs: { name: string; value: string }[];
   highlights: string[];
-  description: string[];
+  /** Long description as rich-text HTML (backend `long_description`; legacy plain text is converted). */
+  description: string;
   art: ArtKind;
   /** Real photos (in /public). Photos win over `art` when present. */
   images?: string[];
   featured?: boolean;
   isNew?: boolean;
+  /** Backend product id (set when the product comes from the API). */
+  beId?: number;
+  /** Category name embedded in the backend payload (saves a category lookup). */
+  categoryName?: string;
 };
 
 /** Section heading: "{title} [highlight]{after}" + subtitle. `highlight` uses the site's accent colour. */
@@ -63,6 +68,8 @@ export type NewsItem = {
   readingMinutes: number;
   tags: string[];
   content: ArticleBlock[];
+  /** News body as sanitized rich-text HTML (detail only). */
+  html?: string;
   /** Detail URL inside the matching sector site. */
   href: string;
 };

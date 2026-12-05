@@ -1,4 +1,5 @@
 import { metaDescription, socialMeta } from "@/lib/seo";
+import { isRealEmail } from "@/constants/legal";
 import type { Metadata } from "next";
 import { Clock, Mail, MapPin, MessageCircle, Phone, type LucideIcon } from "lucide-react";
 import { VContactForm } from "@/components/verticals/v-contact-form";
@@ -10,9 +11,10 @@ import { isCatalogSite, sectorPhones, telHref, sectorAddress } from "@/lib/verti
 import { getSettings } from "@/lib/settings/server";
 import { Container } from "@/components/shared/container";
 import { siteNameFor } from "@/lib/site-name";
-import { V_PAGE_IMAGES } from "@/constants/page-heads";
+import { getWebContent } from "@/lib/common/server";
+import { contactPrefill } from "@/constants/product-detail";
 
-type Props = { params: Promise<{ site: string }>; searchParams: Promise<{ "san-pham"?: string }> };
+type Props = { params: Promise<{ site: string }>; searchParams: Promise<{ "san-pham"?: string; "nhu-cau"?: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { COMPANY, VERTICALS } = await getSettings();
@@ -27,20 +29,21 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function Contact({ params, searchParams }: Props) {
   const { COMPANY } = await getSettings();
   const { site, vertical } = await resolveSite((await params).site);
-  const slug = (await searchParams)["san-pham"];
+  const sp = await searchParams;
+  const slug = sp["san-pham"];
   const product = slug ? await getProduct(site, slug) : undefined;
 
   const rows: { icon: LucideIcon; label: string; value: string; href?: string }[] = [
     ...sectorPhones(vertical).map((p, i) => ({ icon: Phone, label: i ? "Điện thoại 2" : "Điện thoại", value: p, href: telHref(p) })),
     { icon: MessageCircle, label: "Zalo", value: "Nhắn Zalo báo giá", href: COMPANY.zalo },
-    { icon: Mail, label: "Email", value: COMPANY.email, href: `mailto:${COMPANY.email}` },
+    ...(isRealEmail(COMPANY.email) ? [{ icon: Mail, label: "Email", value: COMPANY.email, href: `mailto:${COMPANY.email}` }] : []),
     { icon: MapPin, label: "Địa chỉ", value: sectorAddress(vertical, COMPANY.address) },
     { icon: Clock, label: "Giờ mở cửa", value: "07:00 – 17:00, tất cả các ngày" },
   ];
 
   return (
     <>
-      <VPageHead vertical={vertical} image={V_PAGE_IMAGES[site]["lien-he"]} crumbs={[{ label: "Liên hệ" }]} title="Liên hệ báo giá" lead={`${vertical.contactLabel}. Gửi quy cách và số lượng, chúng tôi sẽ gọi lại.`} />
+      <VPageHead vertical={vertical} image={(await getWebContent("web.pages.heads"))[site]["lien-he"]} crumbs={[{ label: "Liên hệ" }]} title="Liên hệ báo giá" lead={`${vertical.contactLabel}. Gửi quy cách và số lượng, chúng tôi sẽ gọi lại.`} />
       <Container className="grid gap-12 py-12 md:py-20 lg:grid-cols-[1fr_1.2fr] lg:gap-20">
         <address className="not-italic">
           {sectorPhones(vertical).map((p) => (
@@ -64,7 +67,7 @@ export default async function Contact({ params, searchParams }: Props) {
         </address>
         <div className="rounded-xl bg-v-raise p-6 md:p-10">
           <h2 className="text-h2 v-display mb-7 text-v-fg">Gửi yêu cầu</h2>
-          <VContactForm defaultMessage={product ? `Tôi cần báo giá: ${product.name} (${product.keySpec}). Số lượng: ` : ""} />
+          <VContactForm site={site} defaultMessage={contactPrefill(product?.name, sp["nhu-cau"], site)} />
         </div>
       </Container>
       <iframe

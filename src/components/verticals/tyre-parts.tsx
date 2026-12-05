@@ -20,15 +20,16 @@ export function TyreLabel({ product: p, href }: { product: CatalogProduct; href:
   const load = split(spec(p, "Chỉ số tải"));
   const speed = split(spec(p, "Chỉ số tốc độ"));
   const structure = spec(p, "Kết cấu");
-  const size = p.keySpec.replace(/\s*A\/T$/, "");
+  // TODO(BE): restore together with the commented-out UI that uses it
+  // const size = p.keySpec.replace(/\s*A\/T$/, "");
   return (
     <article className="group relative flex h-full flex-col rounded-2xl border-t-4 border-v-spark bg-v-raise p-5 ring-1 ring-v-line transition-shadow duration-300 hover:shadow-[0_12px_32px_-14px_rgb(0_0_0/0.28)]">
       <p className="flex items-center justify-between gap-3 text-caption">
-        <span className="font-semibold uppercase tracking-[0.12em] text-v-fg">{p.brand}</span>
-        {(p.featured || p.isNew) && <span className="rounded-full bg-v-pill px-2 py-0.5 text-micro font-semibold text-v-on-pill">{p.isNew ? "Mới" : "Bán chạy"}</span>}
+        {/* TODO(BE): <span className="font-semibold uppercase tracking-[0.12em] text-v-fg">{p.brand}</span> */}
+        {/* TODO(BE): {(p.featured || p.isNew) && <span className="rounded-full bg-v-pill px-2 py-0.5 text-micro font-semibold text-v-on-pill">{p.isNew ? "Mới" : "Bán chạy"}</span>} */}
       </p>
       <p className="mt-5 flex flex-wrap items-baseline gap-x-2 gap-y-1 font-semibold tabular-nums leading-none tracking-[-0.03em] text-v-fg">
-        <span className="text-h3 whitespace-nowrap">{size}</span>
+        {/* TODO(BE): <span className="text-h3 whitespace-nowrap">{size}</span> */}
         {load.code && speed.code && (
           <span className="text-body text-v-accent">
             {load.code}
@@ -114,7 +115,7 @@ export function TyreTiers({ tiers, products, base, phone }: { tiers: TyreTier[];
                 {items.map((p) => (
                   <li key={p.slug}>
                     <Link href={`${base}/san-pham/${p.slug}`} className="group flex min-h-9 items-center justify-between gap-3 hover:text-v-accent">
-                      <span className="truncate">{p.name}</span>
+                      <span className="line-clamp-2 min-w-0">{p.name}</span>
                       <ArrowRight className="size-4 shrink-0 opacity-50 transition-transform group-hover:translate-x-0.5 group-hover:opacity-100" aria-hidden />
                     </Link>
                   </li>

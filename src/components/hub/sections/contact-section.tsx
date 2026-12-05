@@ -6,9 +6,10 @@ import {
   Phone,
   type LucideIcon,
 } from "lucide-react";
+import { isRealEmail } from "@/constants/legal";
 import type { ReactNode } from "react";
 import { Reveal } from "@/components/shared/reveal";
-import { HUB_CONTACT } from "@/constants/hub-home";
+import { getWebContent } from "@/lib/common/server";
 import { formatOpeningHours } from "@/lib/format";
 import type { Settings } from "@/lib/settings/server";
 import { sectorPhones, telHref } from "@/lib/verticals";
@@ -18,13 +19,15 @@ import { QuoteForm } from "./quote-form";
 import { Eyebrow, SECTION_BG, SectionTitle, SECTOR_TONE, TONE, type Tone } from "@/components/hub/ui";
 
 /** Split-screen contact block: details + underline form on the left, full-height map on the right. */
-export function ContactSection({
+export async function ContactSection({
   company,
   verticalList,
 }: {
   company: Settings["COMPANY"];
   verticalList: Settings["VERTICAL_LIST"];
 }) {
+  // copy from Admin → Nội dung website → "Trang chủ" (common key "web.hub.home"), default: constants/hub-home.ts
+  const { contact: HUB_CONTACT } = await getWebContent("web.hub.home");
   return (
     <section
       data-garden="1"
@@ -32,8 +35,8 @@ export function ContactSection({
       aria-labelledby="lien-he-title"
       className={cn(SECTION_BG.mint, "scroll-mt-20")}
     >
-      <div className="grid lg:grid-cols-2">
-        <Reveal className="px-5 py-20 sm:px-8 md:py-28 lg:py-32 lg:pl-[max(3rem,calc((100vw-1280px)/2+3rem))] lg:pr-16">
+      <div className="grid xl:grid-cols-2">
+        <Reveal className="mx-auto w-full max-w-[1280px] px-5 py-20 sm:px-8 md:py-28 lg:px-12 lg:py-32 xl:mx-0 xl:max-w-none xl:pl-[max(3rem,calc((100vw-1280px)/2+3rem))] xl:pr-16">
           <Eyebrow tone="ember">{HUB_CONTACT.eyebrow}</Eyebrow>
           <SectionTitle id="lien-he-title">{HUB_CONTACT.title}</SectionTitle>
           <p className="mt-5 max-w-[34rem] text-lead leading-relaxed text-hub-ink-soft">
@@ -65,7 +68,7 @@ export function ContactSection({
             <Info icon={MapPin} label="Cửa hàng & kho" tone="leaf">
               <address className="not-italic">{company.address}</address>
             </Info>
-            {company.email && (
+            {isRealEmail(company.email) && (
               <Info icon={Mail} label="Email" tone="sky">
                 <a
                   href={`mailto:${company.email}`}

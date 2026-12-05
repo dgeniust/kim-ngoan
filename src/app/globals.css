@@ -300,6 +300,11 @@
   * {
     @apply border-border outline-ring/50;
   }
+  /* Text typed in the admin (long URLs, SKUs, "longgggg…") must wrap instead of widening the page.
+     `break-word` only breaks a word when it cannot fit on its own line, so normal text is unaffected. */
+  p, li, dd, td, h1, h2, h3, h4, blockquote, figcaption {
+    overflow-wrap: break-word;
+  }
   html {
     scroll-behavior: smooth;
     /* Do NOT use scroll-padding-top on <html>: the Next router then treats a new page as "off screen"
@@ -371,6 +376,175 @@
   .prose-kn {
     @apply max-w-[68ch] text-[1.0625rem] leading-[1.8] text-ink;
   }
+
+  /* Legal pages (Chính sách bảo mật, Điều khoản sử dụng): long, numbered text that must stay easy to scan. */
+  .legal-body {
+    @apply max-w-[72ch] text-[1.0625rem] leading-[1.8] text-hub-graphite;
+  }
+  .legal-body > * + * {
+    margin-top: 0.9em;
+  }
+  .legal-body h3 {
+    @apply text-title font-semibold text-hub-ink;
+    margin-top: 1.5em;
+  }
+  .legal-body ul,
+  .legal-body ol {
+    padding-left: 1.4em;
+  }
+  .legal-body ul {
+    list-style: disc;
+  }
+  .legal-body ol {
+    list-style: decimal;
+  }
+  .legal-body li + li {
+    margin-top: 0.4em;
+  }
+  .legal-body li::marker {
+    color: var(--color-mv-emerald);
+  }
+  .legal-body strong {
+    @apply font-semibold text-hub-ink;
+  }
+  .legal-body a {
+    @apply font-medium text-hub-blue underline underline-offset-4;
+  }
+  .legal-body .callout {
+    @apply rounded-xl border-l-4 border-mv-emerald bg-mv-mint/70 px-5 py-4 text-hub-ink;
+  }
+
+  /* Rich text written in the admin editor (product long description…). The SAME class styles the
+     public page and the editor area, so editors see what customers will see. Colours derive from
+     the surrounding text colour (currentColor), so it fits the fertilizer, tyre and steel themes. */
+  .rich-text {
+    @apply text-[1.0625rem] leading-[1.8];
+    overflow-wrap: break-word;
+  }
+  .rich-text > * + * {
+    margin-top: 0.9em;
+  }
+  .rich-text h3 {
+    @apply text-[1.375rem] font-semibold leading-snug tracking-[-0.01em];
+    margin-top: 1.6em;
+  }
+  .rich-text h4 {
+    @apply text-[1.125rem] font-semibold leading-snug;
+    margin-top: 1.3em;
+  }
+  .rich-text > :first-child {
+    margin-top: 0;
+  }
+  .rich-text strong,
+  .rich-text b {
+    @apply font-semibold;
+  }
+  .rich-text a {
+    @apply font-medium underline decoration-1 underline-offset-[3px];
+  }
+  .rich-text a:hover {
+    @apply decoration-2;
+  }
+  .rich-text ul,
+  .rich-text ol {
+    padding-left: 1.35em;
+  }
+  .rich-text ul {
+    list-style: disc;
+  }
+  .rich-text ol {
+    list-style: decimal;
+  }
+  .rich-text li + li {
+    margin-top: 0.35em;
+  }
+  .rich-text li > p {
+    margin: 0;
+  }
+  .rich-text li::marker {
+    color: color-mix(in oklab, currentColor 55%, transparent);
+  }
+  .rich-text blockquote {
+    border-left: 3px solid color-mix(in oklab, currentColor 25%, transparent);
+    padding: 0.15em 0 0.15em 1em;
+    font-style: italic;
+  }
+  .rich-text hr {
+    border: 0;
+    border-top: 1px solid color-mix(in oklab, currentColor 15%, transparent);
+    margin: 1.8em 0;
+  }
+  /* tables (spec sheets): scroll sideways on narrow screens instead of widening the page */
+  .rich-text table {
+    @apply block w-full max-w-full overflow-x-auto text-[0.9375rem] leading-normal;
+    border-collapse: collapse;
+  }
+  .rich-text th,
+  .rich-text td {
+    border: 1px solid color-mix(in oklab, currentColor 14%, transparent);
+    padding: 0.55em 0.8em;
+    text-align: left;
+    vertical-align: top;
+    min-width: 7rem;
+  }
+  .rich-text th {
+    @apply font-semibold;
+    background: color-mix(in oklab, currentColor 6%, transparent);
+  }
+  .rich-text td > p,
+  .rich-text th > p {
+    margin: 0;
+  }
+  /* ---- article profile (news): section headings, highlight, images, videos ---- */
+  .rich-text h2 {
+    @apply text-[1.625rem] font-bold leading-tight tracking-[-0.015em];
+    margin-top: 1.8em;
+  }
+  .rich-text mark {
+    background: color-mix(in oklab, #fbbf24 45%, transparent);
+    color: inherit;
+    border-radius: 0.2em;
+    padding: 0 0.15em;
+  }
+  .rich-text sub,
+  .rich-text sup {
+    font-size: 0.72em;
+    line-height: 0;
+  }
+  .rich-text img {
+    display: block;
+    height: auto;
+    max-width: 100%;
+    margin-inline: auto;
+    border-radius: 0.75rem;
+  }
+  .rich-text img[data-size="small"] {
+    width: min(100%, 22rem);
+  }
+  .rich-text img[data-size="medium"] {
+    width: min(100%, 36rem);
+  }
+  .rich-text img[data-size="full"] {
+    width: 100%;
+  }
+  .rich-text img + p[style*="center"] em {
+    font-size: 0.9em;
+    opacity: 0.75;
+  }
+  .rich-text div[data-youtube-video] {
+    aspect-ratio: 16 / 9;
+  }
+  .rich-text div[data-youtube-video] iframe {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    border-radius: 0.75rem;
+  }
+  /* editor: show which image is selected */
+  .rich-text img.ProseMirror-selectednode {
+    outline: 3px solid var(--color-hub-blue, #2563eb);
+    outline-offset: 2px;
+  }
 }
 
 /* =====================================================================
@@ -389,7 +563,7 @@
   --v-sunk: #f4e9dd;
   --v-fg: #17181b;
   --v-mute: #5b5b63;
-  --v-accent: #b9531c;
+  --v-accent: #b0501b; /* 4.5:1+ on the cream background (was #b9531c, 4.48:1) */
   --v-on-accent: #ffffff;
   --v-accent-hover: #9e4515;
   --v-tint: #fbeee5;

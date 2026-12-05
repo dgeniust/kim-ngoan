@@ -5,6 +5,9 @@ import { ChevronDown, ChevronUp, ImageUp, Loader2, Plus, Trash2, X } from "lucid
 import { useNotify } from "@/hooks/use-notify";
 import { SmartImage } from "@/components/shared/smart-image";
 import { cn } from "@/lib/utils";
+import { RichTextEditor } from "@/components/shared/rich-text/rich-text-editor";
+import { MAX_IMAGE_BYTES, MAX_SOURCE_IMAGE_BYTES, SHRINKABLE_IMAGE_TYPES } from "@/lib/api/constants";
+import { addPendingImage } from "@/lib/admin/pending-images";
 
 /* Form kit for the admin, Notion style: white cards with 12px hairline borders, 8px buttons, one green action colour. */
 
@@ -106,6 +109,38 @@ export function LinesField({ value, onChange, placeholder, ...f }: BaseField & {
   );
 }
 
+/**
+ * Rich-text field (bold, headings, lists, links, tables…) for long content such as a product's long
+ * description. Same label / hint / error layout as the other fields.
+ * Input: `value` – stored HTML or legacy plain text; `onChange(html)` – `""` when visually empty.
+ */
+export function RichTextField({ value, onChange, placeholder, profile, minHeight, ...f }: BaseField & { value: string; onChange: (v: string) => void; placeholder?: string; profile?: "product" | "article"; minHeight?: string }) {
+  const id = useId();
+  return (
+    <div>
+      <p id={`${id}-label`} className="mb-1.5 text-[13px] font-medium text-hub-ink/75">
+        {f.label} {f.required && <span className="text-[#d1242f]">*</span>}
+      </p>
+      <RichTextEditor
+        id={id}
+        labelledBy={`${id}-label`}
+        value={value}
+        onChange={onChange}
+        placeholder={placeholder}
+        profile={profile}
+        minHeight={minHeight}
+        invalid={!!f.error}
+        describedBy={f.error ? `${id}-err` : f.hint ? `${id}-hint` : undefined}
+      />
+      {f.error ? (
+        <p id={`${id}-err`} className="mt-1 text-[13px] text-[#d1242f]">{f.error}</p>
+      ) : (
+        f.hint && <p id={`${id}-hint`} className="mt-1 text-[12px] text-hub-ink/45">{f.hint}</p>
+      )}
+    </div>
+  );
+}
+
 /** Name–value property table (specs, ingredients), like Notion page properties. */
 export function PairsField({ label, value, onChange, namePlaceholder = "Tên", valuePlaceholder = "Giá trị", error }: { label: string; value: { name: string; value: string }[]; onChange: (v: { name: string; value: string }[]) => void; namePlaceholder?: string; valuePlaceholder?: string; error?: string }) {
   const update = (i: number, k: "name" | "value", v: string) => onChange(value.map((row, j) => (j === i ? { ...row, [k]: v } : row)));
@@ -147,29 +182,41 @@ export function Toggle({ label, checked, onChange, hint }: { label: string; chec
   );
 }
 
-/** Image list: paste a URL or upload (/api/admin/upload). */
-export function ImagesField({ label, value, onChange, error, max = 6 }: { label: string; value: string[]; onChange: (v: string[]) => void; error?: string; max?: number }) {
+/**
+ * Image list.
+ * - `upload` (products, news cover): pick files from the computer; they stay in the browser as previews
+ *   and are uploaded to the BACKEND when the form is saved (lib/admin/pending-images.ts).
+ * - otherwise: paste an image link only (the backend has no generic upload API yet – TODO(BE)).
+ */
+export function ImagesField({ label, value, onChange, error, max = 6, upload = false }: { label: string; value: string[]; onChange: (v: string[]) => void; error?: string; max?: number; upload?: boolean }) {
   const fileRef = useRef<HTMLInputElement>(null);
-  const [uploading, setUploading] = useState(false);
   const [draft, setDraft] = useState("");
   const n = useNotify();
+  const uploading = false;
 
-  async function upload(file: File) {
-    setUploading(true);
-    try {
-      const body = new FormData();
-      body.append("file", file);
-      const res = await fetch("/api/admin/upload", { method: "POST", body });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error ?? "Tải ảnh thất bại");
-      onChange([...value, json.url]);
-      n.success("Đã tải ảnh lên", { description: `${file.name} – nhớ bấm Lưu để áp dụng` });
-    } catch (e) {
-      n.error("Tải ảnh thất bại", { description: e instanceof Error ? e.message : "Kiểm tra định dạng (JPG, PNG, WEBP) và dung lượng ≤ 5MB" });
-    } finally {
-      setUploading(false);
-      if (fileRef.current) fileRef.current.value = "";
+  function pick(list: FileList) {
+    const room = Math.max(0, max - value.length);
+    const chosen = [...list].slice(0, room);
+    const ok: string[] = [];
+    for (const file of chosen) {
+      if (!file.type.startsWith("image/")) {
+        n.error("Không phải tệp ảnh", { description: `${file.name} – chọn ảnh JPG, PNG, WebP, GIF hoặc AVIF` });
+        continue;
+      }
+      // JPEG/PNG/WebP are shrunk before upload, so larger phone photos are fine; other formats go up as they are
+      const shrinkable = (SHRINKABLE_IMAGE_TYPES as readonly string[]).includes(file.type);
+      if (file.size > (shrinkable ? MAX_SOURCE_IMAGE_BYTES : MAX_IMAGE_BYTES)) {
+        n.error("Ảnh quá lớn", { description: `${file.name} lớn hơn ${shrinkable ? "25" : "5"} MB` });
+        continue;
+      }
+      ok.push(addPendingImage(file));
     }
+    if (ok.length) {
+      onChange([...value, ...ok]);
+      n.info(ok.length > 1 ? `Đã chọn ${ok.length} ảnh` : "Đã chọn ảnh", { description: "Ảnh sẽ được tải lên khi bấm Lưu" });
+    }
+    if (list.length > room) n.warning("Đã đủ số ảnh tối đa", { description: `Tối đa ${max} ảnh` });
+    if (fileRef.current) fileRef.current.value = "";
   }
 
   return (
@@ -185,16 +232,16 @@ export function ImagesField({ label, value, onChange, error, max = 6 }: { label:
             </button>
           </div>
         ))}
-        {value.length < max && (
+        {upload && value.length < max && (
           <button type="button" disabled={uploading} onClick={() => fileRef.current?.click()} className="grid size-20 place-items-center rounded-lg border border-dashed border-hub-ink/20 text-hub-ink/45 transition-colors hover:border-hub-blue hover:text-hub-blue">
             {uploading ? <Loader2 className="size-5 animate-spin" /> : <ImageUp className="size-5" />}
             <span className="sr-only">Tải ảnh lên</span>
           </button>
         )}
       </div>
-      <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
-      <div className="mt-2 flex gap-2">
-        <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="hoặc dán đường dẫn ảnh: /images/... hoặc https://..." className={cn(INPUT, "py-1.5 text-sm")} />
+      {upload && <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" multiple={max > 1} className="hidden" onChange={(e) => e.target.files?.length && pick(e.target.files)} />}
+      {value.length < max && <div className="mt-2 flex gap-2">
+        <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={upload ? "hoặc dán đường dẫn ảnh: /images/..." : "Dán đường dẫn ảnh: https://... hoặc /images/..."} className={cn(INPUT, "py-1.5 text-sm")} />
         <button
           type="button"
           className={BTN_TEXT}
@@ -207,7 +254,7 @@ export function ImagesField({ label, value, onChange, error, max = 6 }: { label:
         >
           Thêm
         </button>
-      </div>
+      </div>}
       {error && <p className="mt-1 text-[13px] text-[#d1242f]">{error}</p>}
     </div>
   );
@@ -327,5 +374,17 @@ export function ItemsField<T extends Record<string, string>>({
       </button>
       {error ? <p className="mt-1 text-[13px] text-[#d1242f]">{error}</p> : hint && <p className="mt-1 text-[12px] text-hub-ink/45">{hint}</p>}
     </div>
+  );
+}
+
+/** Advisory result of `GET /admin/{products|news}/check-slug` under a slug input (the backend still answers 409 on save). */
+export function SlugHint({ status }: { status: "idle" | "checking" | "available" | "taken" | "error" }) {
+  if (status === "idle") return null;
+  const text = { checking: "Đang kiểm tra đường dẫn…", available: "Đường dẫn có thể sử dụng", taken: "Đường dẫn đã tồn tại – hãy chọn đường dẫn khác", error: "Chưa kiểm tra được đường dẫn (vẫn có thể lưu)" }[status];
+  const tone = status === "taken" ? "text-[#d1242f]" : status === "available" ? "text-[#1a6b46]" : "text-hub-ink/45";
+  return (
+    <p role="status" aria-live="polite" className={`mt-0.5 pl-2 text-[12px] ${tone}`}>
+      {text}
+    </p>
   );
 }

@@ -1,27 +1,29 @@
+import { isHiddenHref } from "@/constants/hidden-pages";
 import Link from "next/link";
 import { Container } from "@/components/shared/container";
-import { articleSections, getArticles } from "@/lib/mock/articles";
+import { articleSections } from "@/lib/mock/articles";
+import { getFertilizerArticles } from "@/lib/articles/server";
 import type { ArticleSection } from "@/types/phanbon";
 import { cn } from "@/lib/utils";
 import { ArticleCard } from "./article-card";
 import { EmptyState } from "./empty-state";
 import { PageHero } from "./page-hero";
 import { Pagination, paginate } from "./pagination";
-import { PB_PAGE_IMAGES } from "@/constants/page-heads";
+import { getWebContent } from "@/lib/common/server";
 
 const PER_PAGE = 7; // 1 featured + 6
 
-export function ArticleListPage({ section, page: pageParam }: { section: ArticleSection; page?: string }) {
+export async function ArticleListPage({ section, page: pageParam }: { section: ArticleSection; page?: string }) {
   const meta = articleSections[section];
-  const all = getArticles(section);
+  const all = await getFertilizerArticles(section);
   const { items, page, totalPages } = paginate(all, Number(pageParam) || 1, PER_PAGE);
   const [first, ...rest] = items;
 
   return (
     <>
-      <PageHero title={meta.title} description={meta.description} crumbs={[{ label: meta.title }]} image={PB_PAGE_IMAGES[section]}>
+      <PageHero title={meta.title} description={meta.description} crumbs={[{ label: meta.title }]} image={(await getWebContent("web.pages.heads")).phanbon[section]}>
         <nav aria-label="Chuyên mục" className="mt-8 flex flex-wrap gap-2">
-          {(Object.keys(articleSections) as ArticleSection[]).map((s) => (
+          {(Object.keys(articleSections) as ArticleSection[]).filter((s) => !isHiddenHref(`/phanbon/${s}`)).map((s) => (
             <Link
               key={s}
               href={`/phanbon/${s}`}

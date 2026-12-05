@@ -1,10 +1,9 @@
 import { ContentEditor } from "@/components/admin/content-editor";
-import { getSession } from "@/lib/auth/server";
-import { getRawContent } from "@/lib/content/store";
+import { getWebContentRecord } from "@/lib/common/server";
 
 export const dynamic = "force-dynamic";
 
+/** Fertilizer site content – common key "web.phanbon.content", read fresh (no cache). */
 export default async function AdminPage() {
-  const [content, session] = await Promise.all([getRawContent(), getSession()]);
-  return <ContentEditor initial={content} user={session!.sub} />;
+  return <ContentEditor initial={(await getWebContentRecord("web.phanbon.content")).value} />;
 }

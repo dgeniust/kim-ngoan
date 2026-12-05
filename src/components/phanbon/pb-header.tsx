@@ -1,5 +1,6 @@
 "use client";
 
+import { isHiddenHref } from "@/constants/hidden-pages";
 import { telHref } from "@/lib/verticals";
 import { useCallback, useState } from "react";
 import Link from "next/link";
@@ -23,7 +24,8 @@ export function PbHeader({ site, nav }: Pick<SiteContent, "site" | "nav">) {
 
   useModalMenu(open, close);
 
-  const links = nav.map((item) => ({ ...item, href: resolveHref(item.href) }));
+  // links to temporarily hidden pages (constants/hidden-pages.ts) are dropped even if saved in the content
+  const links = nav.filter((item) => !isHiddenHref(item.href)).map((item) => ({ ...item, href: resolveHref(item.href) }));
   const isActive = (href: string) => (href === "/phanbon" ? pathname === "/phanbon" : !href.includes("#") && pathname.startsWith(href));
 
   // Scrolling down slides the header away; scrolling up brings it back (always shown while the menu is open)
@@ -43,9 +45,9 @@ export function PbHeader({ site, nav }: Pick<SiteContent, "site" | "nav">) {
           hidden && "-translate-y-full",
         )}>
         <div className="px-4 sm:px-6 lg:pl-6 lg:pr-8 2xl:pl-8">
-          <div className="flex h-16 items-center justify-between gap-4 md:h-[72px]">
+          <div className="flex h-16 items-center justify-between gap-2 sm:gap-4 md:h-[72px] lg:gap-3 xl:gap-4">
             {/* brand → company home page (the "Trang chủ" menu item covers the fertilizer home) */}
-            <Link href="/" aria-label={`${site.companyPrefix} ${site.companyName} – Trang chủ`} className="shrink-0 rounded-lg">
+            <Link href="/" className="shrink-0 rounded-lg">
               <Logo
                 prefix={site.companyPrefix}
                 name={site.companyName}
@@ -54,6 +56,7 @@ export function PbHeader({ site, nav }: Pick<SiteContent, "site" | "nav">) {
                 compact
                 eager
               />
+              <span className="sr-only"> – Trang chủ</span>
             </Link>
 
             <nav className="hidden items-center gap-0.5 lg:flex" aria-label="Điều hướng chính">
@@ -65,7 +68,7 @@ export function PbHeader({ site, nav }: Pick<SiteContent, "site" | "nav">) {
                     href={item.href}
                     aria-current={active ? "page" : undefined}
                     className={cn(
-                      "relative px-4 py-2 text-body font-medium transition-colors after:absolute after:inset-x-4 after:-bottom-0.5 after:h-[2px] after:origin-left after:bg-brand-700 after:transition-transform after:duration-300 after:ease-soft",
+                      "relative whitespace-nowrap px-2 py-2 text-body font-medium transition-colors after:absolute after:inset-x-2 xl:px-4 xl:after:inset-x-4 after:-bottom-0.5 after:h-[2px] after:origin-left after:bg-brand-700 after:transition-transform after:duration-300 after:ease-soft",
                       active ? "text-ink after:scale-x-100" : "text-ink-muted after:scale-x-0 hover:text-ink",
                     )}
                   >
@@ -75,13 +78,13 @@ export function PbHeader({ site, nav }: Pick<SiteContent, "site" | "nav">) {
               })}
             </nav>
 
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-0.5 sm:gap-1.5">
               <Button asChild variant="ghost" size="icon" aria-label="Tìm kiếm">
                 <Link href="/phanbon/tim-kiem">
                   <Search className="size-5" />
                 </Link>
               </Button>
-              <Button asChild variant="sun" className="hidden lg:inline-flex">
+              <Button asChild variant="sun" className="hidden shrink-0 whitespace-nowrap lg:inline-flex lg:px-3.5 xl:px-5">
                 <a href={telHref(site.phone)} aria-label={`Gọi ${site.phone}`}>
                   <Phone className="size-4" />
                   <span className="tabular-nums">{site.phone}</span>

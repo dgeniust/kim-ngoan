@@ -4,8 +4,7 @@ import { Kicker } from "@/components/shared/kicker";
 import { Reveal } from "@/components/shared/reveal";
 import { SmartImage } from "@/components/shared/smart-image";
 import type { CatalogCategory, CatalogContent, CatalogProduct, NewsItem } from "@/types/catalog";
-import { LOPXE_COPY, LOPXE_MEDIA } from "@/constants/lopxe-media";
-import { TYRE_TIERS } from "@/constants/vertical-extras";
+import { getWebContent } from "@/lib/common/server";
 import { formatDate, formatOpeningHours } from "@/lib/format";
 import { getSettings } from "@/lib/settings/server";
 import { sectorPhones, telHref, type Vertical, sectorAddress } from "@/lib/verticals";
@@ -52,7 +51,8 @@ export async function LopXeHome({
   allProducts: CatalogProduct[];
   news: NewsItem[];
 }) {
-  const { COMPANY } = await getSettings();
+  // photos/videos/copy ("web.lopxe.media") and tyre tiers ("web.lopxe.tyre-tiers"): Admin → Nội dung website
+  const [{ COMPANY }, { media: LOPXE_MEDIA, copy: LOPXE_COPY }, TYRE_TIERS] = await Promise.all([getSettings(), getWebContent("web.lopxe.media"), getWebContent("web.lopxe.tyre-tiers")]);
   const { hero, sections: sec } = content;
   const base = vertical.base;
   const M = LOPXE_MEDIA;
@@ -204,7 +204,7 @@ export async function LopXeHome({
                       <span className="font-semibold text-v-fg">0{i + 1}</span> {countBy(c.slug)} mẫu lốp
                     </span>
                     <span className="mt-2 text-h4 font-semibold tracking-[-0.02em] text-v-fg transition-colors group-hover:text-v-accent">{c.name}</span>
-                    <span className="mt-1.5 text-small leading-relaxed text-v-mute">{c.description}</span>
+                    {/* TODO(BE): <span className="mt-1.5 text-small leading-relaxed text-v-mute">{c.description}</span> */}
                     <span className="mt-auto inline-flex items-center gap-1 pt-4 text-small font-semibold text-v-accent">
                       Xem lốp <ArrowRight className="size-4 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden />
                     </span>
@@ -388,10 +388,10 @@ export async function LopXeHome({
             <div className="grid gap-8 lg:grid-cols-12">
               <Link href={lead.href} className="group flex flex-col justify-between rounded-2xl bg-v-sunk p-7 text-v-fg transition-colors hover:bg-[#efdfcf] sm:p-10 lg:col-span-7">
                 <span className="text-caption font-semibold text-v-accent">
-                  {formatDate(lead.date)} · {lead.readingMinutes} phút đọc
+                  {formatDate(lead.date)}{/* TODO(BE): · {lead.readingMinutes} phút đọc */}
                 </span>
                 <span className="mt-16 block text-h2 font-semibold tracking-[-0.03em]">{lead.title}</span>
-                <span className="mt-3 block max-w-xl text-body leading-relaxed text-v-mute">{lead.excerpt}</span>
+                {/* TODO(BE): <span className="mt-3 block max-w-xl text-body leading-relaxed text-v-mute">{lead.excerpt}</span> */}
                 <span className="mt-6 inline-flex items-center gap-1 text-small font-semibold text-v-accent">
                   Đọc bài <ArrowUpRight className="size-4 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" aria-hidden />
                 </span>
@@ -400,14 +400,14 @@ export async function LopXeHome({
                 {restNews.map((n) => (
                   <li key={n.slug} className="group relative border-t border-v-line py-5 first:border-v-fg lg:first:pt-0 lg:first:border-t-0">
                     <p className="text-caption text-v-mute">
-                      {formatDate(n.date)} · {n.readingMinutes} phút đọc
+                      {formatDate(n.date)}{/* TODO(BE): · {n.readingMinutes} phút đọc */}
                     </p>
                     <h3 className="mt-1.5 text-title font-semibold leading-snug text-v-fg">
                       <Link href={n.href} className="after:absolute after:inset-0 after:content-[''] group-hover:text-v-accent">
                         {n.title}
                       </Link>
                     </h3>
-                    <p className="mt-1 line-clamp-2 text-small text-v-mute">{n.excerpt}</p>
+                    {/* TODO(BE): <p className="mt-1 line-clamp-2 text-small text-v-mute">{n.excerpt}</p> */}
                   </li>
                 ))}
               </ol>
@@ -420,14 +420,14 @@ export async function LopXeHome({
       <section aria-labelledby="cta-title" className="pb-16 md:pb-24">
         <Container>
           <div className="v-band-accent grid gap-8 rounded-2xl p-7 shadow-[0_24px_60px_-30px_rgb(120_45_10/0.6)] sm:p-10 lg:grid-cols-12 lg:items-end lg:gap-8 lg:p-14">
-            <div className="lg:col-span-6">
+            <div className="min-w-0 lg:col-span-6">
               <h2 id="cta-title" className="text-h1 v-display text-v-fg">{content.cta.title}</h2>
               <p className="mt-4 max-w-md text-lead leading-relaxed text-v-mute">{content.cta.description}</p>
             </div>
-            <div className="flex flex-col gap-2 lg:col-span-5 lg:col-start-8">
+            <div className="flex min-w-0 flex-col gap-2 lg:col-span-5 lg:col-start-8">
               {sectorPhones(vertical).map((p) => (
-                <a key={p} href={telHref(p)} className="flex items-center justify-between gap-3 rounded-xl bg-v-accent px-6 py-5 text-v-on-accent transition-colors hover:bg-v-accent-hover">
-                  <span className="text-h2 font-semibold tabular-nums tracking-[-0.03em]">{p}</span>
+                <a key={p} href={telHref(p)} className="flex items-center justify-between gap-3 rounded-xl bg-v-accent px-5 py-4 text-v-on-accent transition-colors hover:bg-v-accent-hover sm:px-6 sm:py-5">
+                  <span className="text-[clamp(1.375rem,6.5vw,2rem)] font-semibold tabular-nums tracking-[-0.03em] lg:text-h2">{p}</span>
                   <Phone className="size-6" aria-hidden />
                 </a>
               ))}

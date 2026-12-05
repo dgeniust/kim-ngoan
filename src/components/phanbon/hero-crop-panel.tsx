@@ -1,9 +1,9 @@
 "use client";
 
+
 import Link from "next/link";
 import { cropKey, cropLabel as label } from "@/lib/content/crop-match";
 import { setCrop, useCrop } from "@/lib/crop-store";
-import { getCategory } from "@/lib/mock/categories";
 import { cn } from "@/lib/utils";
 import { SmartImage } from "@/components/shared/smart-image";
 import { CropPicker } from "./crop-picker";
@@ -11,19 +11,25 @@ import { npkOf, type LabelProduct } from "./npk-label";
 
 export type HeroCrop = { key: string; name: string; description: string; image: string };
 
-/** Compact product card: green band with the formula as printed on the bag + 3 N-P-K bars + name. */
+/** Compact product card: green band with the category, the product photo (or placeholder), N-P-K bars when known, name. */
 function MiniLabel({ p }: { p: LabelProduct }) {
   const npk = npkOf(p);
-  const cat = getCategory(p.categorySlug)?.name;
-  const main = !npk ? p.ingredients.find((i) => /%/.test(i.value)) : undefined;
+  const cat = p.categoryName;
+  // TODO(BE): restore together with the commented-out UI that uses it
+  // const main = !npk ? p.ingredients.find((i) => /%/.test(i.value)) : undefined;
   return (
     <Link href={`/phanbon/san-pham/${p.slug}`} className="group flex h-full w-[11.5rem] shrink-0 snap-start flex-col overflow-hidden rounded-2xl bg-white ring-1 ring-brand-900/10 transition-shadow hover:shadow-lift sm:w-auto">
       <span className="block bg-brand-900 px-3.5 pb-3 pt-2.5 text-white">
         <span className="block truncate text-[11px] text-white/65">{cat}</span>
+        {/* TODO(BE): not in the backend yet
         <span className="mt-0.5 block whitespace-nowrap text-title font-semibold tabular-nums tracking-[-0.02em]">
           {npk ? npk.formula : main ? main.value.replace(/\s+/g, " ") : "Hữu cơ"}
           {npk?.extra && <span className="ml-1 text-caption text-sun-300">{npk.extra}</span>}
         </span>
+        */}
+      </span>
+      <span className="relative block aspect-[4/3] overflow-hidden bg-brand-100">
+        <SmartImage src={p.images[0]} alt="" fill sizes="12rem" className="object-cover transition-transform duration-500 group-hover:scale-[1.04]" />
       </span>
       {npk && (
         <span className="flex gap-1 px-3.5 pt-3" aria-label={`N ${npk.values[0]}%, P ${npk.values[1]}%, K ${npk.values[2]}%`}>
@@ -72,6 +78,7 @@ export function HeroCropPanel({ crops, products, className }: { crops: HeroCrop[
           fill
           loading={i === 0 ? "eager" : undefined}
           sizes="(min-width: 1024px) 50vw, 100vw"
+          quality={82}
           className={cn("object-cover transition-[opacity,transform] duration-700 ease-out", c.key === key ? "scale-100 opacity-100" : "scale-[1.04] opacity-0")}
         />
       ))}

@@ -2,16 +2,19 @@
 
 import { useState } from "react";
 import { CheckCircle2, ChevronDown, Loader2 } from "lucide-react";
-import { z } from "zod";
+import * as z from "zod/mini";
 import { useNotify } from "@/hooks/use-notify";
 import { cn } from "@/lib/utils";
 import { SlideArrow, bizButton } from "@/components/hub/ui";
+import { ContactConsent, ContactHoneypot, useContactSubmit } from "@/components/shared/contact/use-contact-submit";
+import { isVerticalId } from "@/lib/verticals";
+import { contactNameSchema, contactPhoneSchema, textSchema } from "@/validations/contact.schema";
 
 const schema = z.object({
-  name: z.string().trim().min(2, "Vui lòng nhập họ tên"),
-  phone: z.string().trim().regex(/^(0|\+84)(\s?\d){9}$/, "Số điện thoại chưa đúng (VD: 0909 123 456)"),
-  sector: z.string().min(1, "Chọn ngành hàng quan tâm"),
-  message: z.string().trim(),
+  name: contactNameSchema,
+  phone: contactPhoneSchema,
+  sector: z.string().check(z.refine((v): boolean => isVerticalId(v), "Chọn ngành hàng quan tâm")),
+  message: textSchema(9000, "Nội dung quá dài"),
 });
 type Values = z.infer<typeof schema>;
 type Errors = Partial<Record<keyof Values, string>>;
@@ -22,22 +25,24 @@ const FIELD =
 const LABEL = "block text-[12px] font-semibold uppercase tracking-[0.12em] text-hub-ink-soft";
 
 /**
- * Quick quote form (UI only): validates in the browser, then simulates sending.
- * Once a backend exists, replace the `await new Promise(...)` with an API call / server action.
+ * Quick quote form of the hub: validates in the browser, then sends to `POST /api/v1/contact-messages`
+ * via `submitContactAction`; the chosen sector decides `site_id` (so the message lands in that sector's inbox).
  */
 export function QuoteForm({ sectors }: { sectors: { id: string; name: string }[] }) {
   const [values, setValues] = useState<Values>({ name: "", phone: "", sector: "", message: "" });
   const [errors, setErrors] = useState<Errors>({});
   const [status, setStatus] = useState<"idle" | "sending" | "sent">("idle");
   const notify = useNotify();
+  const send = useContactSubmit();
 
   const update = (key: keyof Values) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     setValues((v) => ({ ...v, [key]: e.target.value }));
     if (errors[key]) setErrors((er) => ({ ...er, [key]: undefined }));
   };
 
-  async function onSubmit(e: React.FormEvent) {
+  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const form = e.currentTarget; // read before any await: React clears currentTarget after dispatch
     const parsed = schema.safeParse(values);
     if (!parsed.success) {
       const next: Errors = {};
@@ -47,7 +52,15 @@ export function QuoteForm({ sectors }: { sectors: { id: string; name: string }[]
       return;
     }
     setStatus("sending");
-    await new Promise((r) => setTimeout(r, 900));
+    const { sector, ...rest } = parsed.data;
+    const result = await send({ ...rest, site: isVerticalId(sector) ? sector : undefined }, form);
+    if (!result.ok) {
+      setStatus("idle");
+      const key = result.field === "site" ? "sector" : result.field;
+      if (key && key in values) setErrors({ [key]: result.error });
+      notify.error("Chưa gửi được yêu cầu", { description: result.error });
+      return;
+    }
     setStatus("sent");
     notify.success("Đã gửi yêu cầu liên hệ", { description: `Kim Ngoan sẽ gọi lại số ${values.phone} sớm nhất.` });
   }
@@ -77,7 +90,8 @@ export function QuoteForm({ sectors }: { sectors: { id: string; name: string }[]
     );
 
   return (
-    <form onSubmit={onSubmit} noValidate className="grid gap-x-8 gap-y-7 sm:grid-cols-2">
+    <form onSubmit={onSubmit} noValidate className="relative grid gap-x-8 gap-y-7 sm:grid-cols-2">
+      <ContactHoneypot />
       <div>
         <label htmlFor="q-name" className={LABEL}>
           Họ tên
@@ -117,6 +131,7 @@ export function QuoteForm({ sectors }: { sectors: { id: string; name: string }[]
         </label>
         <textarea {...field("message")} rows={3} placeholder="Loại hàng, quy cách, số lượng, nơi giao…" className={cn(FIELD, "mt-2 resize-none")} />
       </div>
+      <ContactConsent className="text-hub-ink sm:col-span-2" />
       <div className="sm:col-span-2">
         <button type="submit" disabled={status === "sending"} className={cn(bizButton.solid, "disabled:opacity-70")}>
           {status === "sending" ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}

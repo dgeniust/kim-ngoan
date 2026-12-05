@@ -1,9 +1,12 @@
+import { Suspense } from "react";
+import { BackendStatus } from "@/components/admin/backend-status";
 import Link from "next/link";
-import { ArrowUpRight, BookOpenText, FileText, PackagePlus, Package, PencilLine, Play, Settings2, Sprout } from "lucide-react";
+import { ArrowUpRight, BookOpenText, FileText, Newspaper, PackagePlus, Package, PencilLine, Play, Settings2, Sprout } from "lucide-react";
 import { GuideLauncher } from "@/components/admin/guide/guide-provider";
 import { ProductArt } from "@/components/shared/product-art";
-import { getSession } from "@/lib/auth/server";
+import { AdminGreeting } from "@/components/admin/admin-greeting";
 import { getCatalogProducts, getFertilizerProducts } from "@/lib/products/server";
+import { countArticles } from "@/lib/articles/server";
 import { getRawSettings } from "@/lib/settings/server";
 import { cn } from "@/lib/utils";
 
@@ -11,7 +14,10 @@ export const dynamic = "force-dynamic";
 
 /** Admin landing page: welcome, entry points to each area, short guides. */
 export default async function AdminOverview() {
-  const [session, settings, pb, lx, st] = await Promise.all([getSession(), getRawSettings(), getFertilizerProducts(), getCatalogProducts("lopxe"), getCatalogProducts("satthep")]);
+  // Backend lists fall back to [] here so the overview (and its backend-status panel) still renders when the backend fails.
+  const none = () => [];
+  const zero = () => ({ published: 0, drafts: 0, total: 0 });
+  const [settings, pb, lx, st, apb, alx, ast] = await Promise.all([getRawSettings(), getFertilizerProducts().catch(none), getCatalogProducts("lopxe").catch(none), getCatalogProducts("satthep").catch(none), countArticles("phanbon").catch(zero), countArticles("lopxe").catch(zero), countArticles("satthep").catch(zero)]);
   const hour = new Date().getHours();
   const greet = hour < 11 ? "Chào buổi sáng" : hour < 18 ? "Chào buổi chiều" : "Chào buổi tối";
 
@@ -31,7 +37,7 @@ export default async function AdminOverview() {
           </li>
         ))}
       </ul>
-      <p className="mt-6 text-sm text-hub-ink/55">{greet}, {session?.sub}</p>
+      <AdminGreeting className="mt-6 text-sm text-hub-ink/55" greet={greet} />
       <h1 className="mt-1 text-[clamp(2rem,4vw,3rem)] font-bold leading-[1.1] tracking-[-0.035em] text-hub-ink">
         Quản trị website{" "}
         <span className="inline-block rounded-full bg-hub-peach px-[0.35em]">{settings.company.name}</span>
@@ -92,6 +98,38 @@ export default async function AdminOverview() {
           </li>
         ))}
       </ul>
+
+      {/* the 3 article databases */}
+      <h2 className="mt-12 flex items-center gap-2 text-[13px] font-medium text-hub-ink/50">
+        <Newspaper className="size-4" aria-hidden /> Bài viết
+      </h2>
+      <ul className="mt-3 grid gap-3 sm:grid-cols-3">
+        {[
+          { href: "/admin/bai-viet/phanbon", label: "Phân bón & thuốc BVTV", list: apb, dot: "bg-sector-phanbon" },
+          { href: "/admin/bai-viet/lopxe", label: "Lốp xe ô tô", list: alx, dot: "bg-sector-lopxe" },
+          { href: "/admin/bai-viet/satthep", label: "Tôn – sắt thép", list: ast, dot: "bg-sector-satthep" },
+        ].map((d) => (
+          <li key={d.href}>
+            <Link href={d.href} className="group flex h-full flex-col rounded-xl border border-hub-line bg-hub-paper p-5 transition-colors hover:border-hub-ink/20">
+              <span className="inline-flex items-center gap-2 text-[16px] font-semibold tracking-[-0.01em] text-hub-ink">
+                <span aria-hidden className={cn("size-2 rounded-full", d.dot)} /> {d.label}
+              </span>
+              <span className="mt-2 flex flex-wrap gap-1.5 text-[12px]">
+                <span className="rounded-full bg-hub-canvas px-2 py-0.5 tabular-nums text-hub-ink/70">{d.list.published} đã đăng</span>
+                {d.list.drafts > 0 && <span className="rounded-full bg-hub-marigold-soft px-2 py-0.5 tabular-nums text-[#7a5200]">{d.list.drafts} bản nháp</span>}
+              </span>
+              <span className="mt-auto inline-flex items-center gap-1 pt-4 text-sm font-medium text-hub-blue">
+                Viết & quản lý bài <ArrowUpRight className="size-4" aria-hidden />
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+
+      {/* live backend status (health + counts) */}
+      <Suspense fallback={<div className="mt-12 h-48 animate-pulse rounded-xl bg-hub-canvas" />}>
+        <BackendStatus />
+      </Suspense>
 
       {/* guides – open the guide centre / run an interactive tour */}
       <section id="huong-dan" className="mt-12 scroll-mt-16 overflow-hidden rounded-xl border border-hub-line">

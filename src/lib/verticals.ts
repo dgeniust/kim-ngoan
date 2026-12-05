@@ -4,6 +4,9 @@
  */
 export type VerticalId = "phanbon" | "lopxe" | "satthep";
 
+/** Type guard for values coming from forms / URLs. */
+export const isVerticalId = (v: unknown): v is VerticalId => v === "phanbon" || v === "lopxe" || v === "satthep";
+
 export type Vertical = {
   id: VerticalId;
   /** Root URL of the sector site */
@@ -25,6 +28,11 @@ export type Vertical = {
   themeColor: string;
 };
 
+/**
+ * ⚠ DEFAULT value. Editable in Admin → Thông tin chung (công ty, hotline, địa chỉ, slogan, SEO); the saved value is stored in the backend under the common
+ * key "web.settings" and REPLACES this one on the website (lib/common/registry.ts). Used only until something is
+ * saved, or when the backend cannot be reached.
+ */
 export const COMPANY = {
   prefix: "CÔNG TY TNHH",
   name: "KIM NGOAN",
@@ -42,8 +50,20 @@ export const COMPANY = {
   mapQuery: "Tổ 3, Ấp 2, Quốc Lộ 13, Xã Thành Tâm, Huyện Chơn Thành, Tỉnh Bình Phước, Việt Nam",
   openingHours: "Mo-Su 07:00-17:00",
   founded: "1995", // the fertilizer business started in 1995
+  /** Mã số thuế (MST) – shown in the footer and on the legal pages. TODO(client): enter in Admin → Thông tin chung. */
+  taxId: "",
+  /**
+   * Link "Đã thông báo Bộ Công Thương" (online.gov.vn) – the badge appears in every footer once it is set
+   * (components/shared/legal/moit-badge.tsx). Paste the link the Ministry gives after the notice is confirmed.
+   */
+  moitUrl: "",
 };
 
+/**
+ * ⚠ DEFAULT value. Editable in Admin → Thông tin chung (tên, slogan/tagline, hotline, SEO từng chuyên trang); the saved value is stored in the backend under the common
+ * key "web.settings" and REPLACES this one on the website (lib/common/registry.ts). Used only until something is
+ * saved, or when the backend cannot be reached.
+ */
 export const VERTICALS: Record<VerticalId, Vertical> = {
   phanbon: {
     id: "phanbon",
@@ -100,6 +120,7 @@ export const SECTOR_DOT: Record<VerticalId, string> = {
   satthep: "bg-sector-satthep",
 };
 
+/** `tel:` link for a phone number as typed (spaces, dots and dashes removed). */
 export const telHref = (phone: string) => `tel:${phone.replace(/[^\d+]/g, "")}`;
 
 /** Shop address of a sector, or the company address. */

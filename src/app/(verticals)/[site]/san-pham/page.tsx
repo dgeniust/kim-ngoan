@@ -13,7 +13,7 @@ import { getSettings } from "@/lib/settings/server";
 import { cn } from "@/lib/utils";
 import { Container } from "@/components/shared/container";
 import { siteNameFor } from "@/lib/site-name";
-import { V_PAGE_IMAGES } from "@/constants/page-heads";
+import { getWebContent } from "@/lib/common/server";
 
 type Props = { params: Promise<{ site: string }>; searchParams: Promise<{ nhom?: string; hang?: string; q?: string }> };
 
@@ -23,7 +23,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   if (!isCatalogSite(site)) return {};
   const v = VERTICALS[site];
   const { nhom, hang } = await searchParams;
-  const cat = nhom ? getCategory(site, nhom) : undefined;
+  const cat = nhom ? await getCategory(site, nhom) : undefined;
   const title = [cat?.name ?? `Sản phẩm ${v.name.toLowerCase()}`, hang].filter(Boolean).join(" ");
   const description = metaDescription([cat?.description ?? v.description, `${cat?.name ?? v.name} chính hãng tại Kim Ngoan – ${COMPANY.area}`, "Báo giá nhanh, tư vấn miễn phí, giao tận nơi"]);
   return {
@@ -54,9 +54,9 @@ export default async function ProductListing({ params, searchParams }: Props) {
   const { site, vertical } = await resolveSite((await params).site);
   const { nhom, hang, q: rawQ } = await searchParams;
   const q = rawQ?.trim().slice(0, 60) || undefined;
-  const categories = getCategories(site);
+  const categories = await getCategories(site);
   const brands = await getBrands(site);
-  const category = nhom ? getCategory(site, nhom) : undefined;
+  const category = nhom ? await getCategory(site, nhom) : undefined;
   const brand = hang && brands.includes(hang) ? hang : undefined;
   const items = await getProducts(site, { category: category?.slug, brand, q });
   const base = `${vertical.base}/san-pham`;
@@ -72,10 +72,10 @@ export default async function ProductListing({ params, searchParams }: Props) {
     <>
       <VPageHead
         vertical={vertical}
-        image={V_PAGE_IMAGES[site]["san-pham"]}
+        image={(await getWebContent("web.pages.heads"))[site]["san-pham"]}
         crumbs={category ? [{ label: "Sản phẩm", href: base }, { label: category.name }] : [{ label: "Sản phẩm" }]}
         title={category?.name ?? "Tất cả sản phẩm"}
-        lead={category?.description ?? vertical.description}
+        lead={category ? undefined /* TODO(BE): category.description */ : vertical.description}
       >
         <form id="tim-kiem" action={base} role="search" className="mt-7 flex max-w-xl scroll-mt-28 gap-2">
           {category && <input type="hidden" name="nhom" value={category.slug} />}
@@ -96,33 +96,39 @@ export default async function ProductListing({ params, searchParams }: Props) {
           </button>
         </form>
       </VPageHead>
-      <Container className="grid gap-10 py-12 md:py-16 lg:grid-cols-[250px_1fr] lg:gap-14">
+      {/* wider than the default container so the filters sit further left and the grid fits 4 cards per row (client request, same as /phanbon/san-pham) */}
+      <Container className="grid max-w-[1440px] gap-10 py-12 md:py-16 lg:grid-cols-[230px_1fr] lg:gap-8 xl:gap-10">
         {/* Filters: product group + brand (per the client's sketch) */}
-        <aside aria-label="Bộ lọc sản phẩm" className="lg:sticky lg:top-28 lg:self-start">
+        <aside aria-label="Bộ lọc sản phẩm" className="min-w-0 lg:sticky lg:top-28 lg:self-start">
           <p className="mb-2 px-3.5 text-caption font-medium text-v-mute">Nhóm sản phẩm</p>
-          <ul className="flex gap-1 overflow-x-auto pb-2 [scrollbar-width:none] lg:block lg:space-y-0.5 lg:pb-0 [&::-webkit-scrollbar]:hidden [&_a]:whitespace-nowrap">
+          <ul className="flex gap-1 overflow-x-auto pb-2 [scrollbar-width:none] lg:block lg:space-y-0.5 lg:pb-0 [&::-webkit-scrollbar]:hidden [&_a]:whitespace-nowrap lg:[&_a]:whitespace-normal">
             <li><FilterLink href={url({ hang: brand })} active={!category}>Tất cả</FilterLink></li>
             {categories.map((c) => (
               <li key={c.slug}><FilterLink href={url({ nhom: c.slug, hang: brand })} active={category?.slug === c.slug}>{c.name}</FilterLink></li>
             ))}
           </ul>
-          <p className="mb-2 mt-6 px-3.5 text-caption font-medium text-v-mute lg:mt-9">Thương hiệu</p>
-          <ul className="flex gap-1 overflow-x-auto pb-2 [scrollbar-width:none] lg:block lg:space-y-0.5 lg:pb-0 [&::-webkit-scrollbar]:hidden [&_a]:whitespace-nowrap">
-            <li><FilterLink href={url({ nhom: category?.slug })} active={!brand}>Tất cả</FilterLink></li>
-            {brands.map((b) => (
-              <li key={b}><FilterLink href={url({ nhom: category?.slug, hang: b })} active={brand === b}>{b}</FilterLink></li>
-            ))}
-          </ul>
+          {/* Brand filter only when there is something to choose (the backend has no brand field yet – TODO(BE)) */}
+          {brands.length > 0 && (
+            <>
+              <p className="mb-2 mt-6 px-3.5 text-caption font-medium text-v-mute lg:mt-9">Thương hiệu</p>
+              <ul className="flex gap-1 overflow-x-auto pb-2 [scrollbar-width:none] lg:block lg:space-y-0.5 lg:pb-0 [&::-webkit-scrollbar]:hidden [&_a]:whitespace-nowrap lg:[&_a]:whitespace-normal">
+                <li><FilterLink href={url({ nhom: category?.slug })} active={!brand}>Tất cả</FilterLink></li>
+                {brands.map((b) => (
+                  <li key={b}><FilterLink href={url({ nhom: category?.slug, hang: b })} active={brand === b}>{b}</FilterLink></li>
+                ))}
+              </ul>
+            </>
+          )}
         </aside>
 
-        <div>
+        <div className="min-w-0">
           <p className="mb-6 text-small text-v-mute" role="status">
             <span className="font-semibold text-v-fg">{items.length}</span> sản phẩm{brand ? ` · ${brand}` : ""}{q ? ` · kết quả cho “${q}”` : ""}
           </p>
           {items.length ? (
-            <div className="grid grid-cols-2 gap-x-3 gap-y-10 md:gap-x-5 xl:grid-cols-3">
+            <div className="grid grid-cols-2 gap-x-3 gap-y-10 md:grid-cols-3 md:gap-x-5 xl:grid-cols-4">
               {items.map((p, i) => (
-                <Reveal key={p.slug} delay={(i % 3) * 70}>
+                <Reveal key={p.slug} delay={(i % 4) * 60}>
                   <VProductCard product={p} headingLevel="h2" />
                 </Reveal>
               ))}

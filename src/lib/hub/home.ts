@@ -1,13 +1,16 @@
 import "server-only";
-import { HUB_HERO, HUB_PRODUCTS, HUB_STATS } from "@/constants/hub-home";
+import type { HubHome } from "@/constants/hub-home";
 import { getCategories, getProducts } from "@/lib/data/catalog";
 import type { ArtKind, NewsItem } from "@/types/catalog";
-import { getCategory as getFertilizerCategory } from "@/lib/mock/categories";
+import { getFertilizerCategories } from "@/lib/categories/server";
 import type { Product } from "@/types/phanbon";
 import type { Settings } from "@/lib/settings/server";
 import { telHref, type VerticalId } from "@/lib/verticals";
 
-/** Builds the landing-hub data from settings + product store + news. Server only. */
+/**
+ * Builds the landing-hub data from settings + product store + news + the hub copy (`home`, common key
+ * "web.hub.home" – Admin → Nội dung website). Server only.
+ */
 
 type Company = Settings["COMPANY"];
 type Verticals = Settings["VERTICALS"];
@@ -21,18 +24,20 @@ const byHighlight = <T extends { featured?: boolean; isNew?: boolean }>(a: T, b:
 
 /* ------------------------------------------------------------------ hero */
 
-export type HeroSlide = (typeof HUB_HERO.slides)[number] & { label: string };
+export type HeroSlide = HubHome["hero"]["slides"][number] & { label: string };
 
-export const buildHeroSlides = (verticals: Verticals, company: Company): HeroSlide[] =>
-  HUB_HERO.slides.map((s) => ({ ...s, lead: fill(s.lead, company), label: verticals[s.id].short }));
+/** Home hero slides: the static copy with the company name filled in and each sector's short label. */
+export const buildHeroSlides = (home: HubHome, verticals: Verticals, company: Company): HeroSlide[] =>
+  home.hero.slides.map((s) => ({ ...s, lead: fill(s.lead, company), label: verticals[s.id].short }));
 
 /* ------------------------------------------------------------------ figures (stats bar under the hero) */
 
 export type Stat = { value: string; label: string };
 
-export function buildStats(company: Company): Stat[] {
+/** Stats bar under the hero; `{years}` becomes the number of years since the company was founded. */
+export function buildStats(home: HubHome, company: Company): Stat[] {
   const years = String(new Date().getFullYear() - Number(company.founded));
-  return HUB_STATS.map((s) => ({ ...s, value: s.value.replace("{years}", years) }));
+  return home.stats.map((s) => ({ ...s, value: s.value.replace("{years}", years) }));
 }
 
 /* ------------------------------------------------------------------ products: one showroom per sector */
@@ -49,7 +54,7 @@ const CROP_IMAGE: Record<string, string> = {
   Lúa: "/lua.jpg",
 };
 const cropImage = (crops: string[]) => crops.map((c) => CROP_IMAGE[c]).find(Boolean) ?? "/garden.jpg";
-export type Spotlight = (typeof HUB_PRODUCTS.sectors)[number] & {
+export type Spotlight = HubHome["products"]["sectors"][number] & {
   name: string;
   short: string;
   href: string;
@@ -61,13 +66,19 @@ export type Spotlight = (typeof HUB_PRODUCTS.sectors)[number] & {
 
 const LINES_PER_SECTOR = 4;
 
-export async function buildSpotlights(verticals: Verticals, fertilizers: Product[]) {
-  const [tyres, steels] = await Promise.all([getProducts("lopxe"), getProducts("satthep")]);
+/**
+ * "One showroom per sector" data for the home page.
+ * Input: sector settings and the fertilizer products. Output: per sector, its highlighted product lines.
+ * Flow: load tyre/steel products and all three category lists in parallel → map each product to a
+ * display line (name, group, spec, use, link, photo or drawing).
+ */
+export async function buildSpotlights(home: HubHome, verticals: Verticals, fertilizers: Product[]) {
+  const [tyres, steels, pbCats, lxCats, stCats] = await Promise.all([getProducts("lopxe"), getProducts("satthep"), getFertilizerCategories(), getCategories("lopxe"), getCategories("satthep")]);
 
   const linesBySector: Record<VerticalId, SpotlightLine[]> = {
     phanbon: [...fertilizers].sort(byHighlight).map((p) => ({
       name: p.name,
-      group: getFertilizerCategory(p.categorySlug)?.name ?? "Phân bón",
+      group: p.categoryName ?? pbCats.find((c) => c.slug === p.categorySlug)?.name ?? "Phân bón",
       spec: p.packing[0],
       use: p.crops.slice(0, 3).join(", "),
       href: `${verticals.phanbon.base}/san-pham/${p.slug}`,
@@ -75,7 +86,7 @@ export async function buildSpotlights(verticals: Verticals, fertilizers: Product
     })),
     lopxe: [...tyres].sort(byHighlight).map((p) => ({
       name: p.name,
-      group: getCategories("lopxe").find((c) => c.slug === p.categorySlug)?.name ?? "",
+      group: p.categoryName ?? lxCats.find((c) => c.slug === p.categorySlug)?.name ?? "",
       spec: p.keySpec,
       href: `${verticals.lopxe.base}/san-pham/${p.slug}`,
       image: p.images?.[0],
@@ -83,7 +94,7 @@ export async function buildSpotlights(verticals: Verticals, fertilizers: Product
     })),
     satthep: [...steels].sort(byHighlight).map((p) => ({
       name: p.name,
-      group: getCategories("satthep").find((c) => c.slug === p.categorySlug)?.name ?? "",
+      group: p.categoryName ?? stCats.find((c) => c.slug === p.categorySlug)?.name ?? "",
       spec: p.keySpec,
       href: `${verticals.satthep.base}/san-pham/${p.slug}`,
       image: p.images?.[0],
@@ -91,7 +102,7 @@ export async function buildSpotlights(verticals: Verticals, fertilizers: Product
     })),
   };
 
-  const spotlights: Spotlight[] = HUB_PRODUCTS.sectors.map((s) => {
+  const spotlights: Spotlight[] = home.products.sectors.map((s) => {
     const v = verticals[s.id];
     return {
       ...s,

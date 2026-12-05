@@ -3,8 +3,8 @@ import { ArrowRight, BadgeCheck, Clock, HeartHandshake, Leaf, MapPin, Phone, Tru
 import { Container } from "@/components/shared/container";
 import { MediaVideo } from "@/components/shared/media-video";
 import { BrandText } from "@/components/shared/brand-text";
-import { PHANBON_MEDIA } from "@/constants/phanbon-media";
-import { categories } from "@/lib/mock/categories";
+import type { MediaVideo as MediaVideoData } from "@/constants/media";
+import type { Category } from "@/types/phanbon";
 import { normalize } from "@/lib/mock/search";
 import { resolveHref } from "@/lib/site";
 import { telHref } from "@/lib/verticals";
@@ -14,7 +14,7 @@ import { HeroSearch } from "./hero-search";
 const TRUST = [BadgeCheck, Truck, HeartHandshake, Leaf];
 
 /** The CMS stores product groups as text ("Phân bón NPK") → link to the category with that name, else to search. */
-export const categoryHref = (label: string) => {
+export const categoryHref = (label: string, categories: Category[]) => {
   const c = categories.find((x) => normalize(x.name) === normalize(label));
   return c ? `/phanbon/danh-muc/${c.slug}` : `/phanbon/tim-kiem?q=${encodeURIComponent(label)}`;
 };
@@ -28,31 +28,39 @@ type Group = { title: string; bullets: string[]; ctaHref: string };
  *  Bottom: the four commitments (CMS "features").
  */
 export function PbHero({
+  heroVideo,
   company,
   phone,
   area,
   hours,
   groups,
   features,
+  categories,
 }: {
+  /** Background video – common key "web.phanbon.media" (Admin → Nội dung website), default constants/phanbon-media.ts. */
+  heroVideo: MediaVideoData;
   company: string;
   phone: string;
   area: string;
   hours: string;
   groups: Group[];
   features: { title: string; description: string }[];
+  /** Backend categories, to resolve group labels to links. */
+  categories: Category[];
 }) {
   return (
     <section aria-labelledby="hero-title" className="brand-dark overflow-hidden bg-brand-950 text-white">
       <MediaVideo
         priority
-        video={PHANBON_MEDIA.heroVideo}
+        video={heroVideo}
+        // same clip, a touch brighter and livelier
+        videoClassName="brightness-[1.14] saturate-[1.1] contrast-[1.03]"
         buttonClassName="bottom-5 right-4 sm:right-6 md:bottom-7 lg:right-8"
         overlay={
           <>
             {/* light garden-green wash so the video stays bright: only the text side (lg: left, phones: top + bottom) is darkened */}
-            <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(13,40,26,0.55)_0%,rgba(13,40,26,0.38)_40%,rgba(13,40,26,0.86)_100%)] lg:bg-[linear-gradient(90deg,rgba(13,40,26,0.82)_0%,rgba(13,40,26,0.56)_40%,rgba(13,40,26,0)_76%)]" />
-            <div className="absolute inset-x-0 bottom-0 hidden h-48 bg-[linear-gradient(0deg,rgba(13,40,26,0.82),rgba(13,40,26,0))] lg:block" />
+            <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(13,40,26,0.58)_0%,rgba(13,40,26,0.4)_40%,rgba(13,40,26,0.86)_100%)] lg:bg-[linear-gradient(90deg,rgba(13,40,26,0.8)_0%,rgba(13,40,26,0.5)_38%,rgba(13,40,26,0)_70%)]" />
+            <div className="absolute inset-x-0 bottom-0 hidden h-40 bg-[linear-gradient(0deg,rgba(13,40,26,0.78),rgba(13,40,26,0))] lg:block" />
           </>
         }
       >
@@ -102,7 +110,7 @@ export function PbHero({
                       <ul className="mt-2 flex flex-wrap gap-1.5">
                         {g.bullets.map((b) => (
                           <li key={b}>
-                            <Link href={categoryHref(b)} className="inline-flex h-8 items-center rounded-full bg-white/12 px-3 text-caption font-medium text-white transition-colors hover:bg-white hover:text-brand-900">
+                            <Link href={categoryHref(b, categories)} className="inline-flex h-8 items-center rounded-full bg-white/12 px-3 text-caption font-medium text-white transition-colors hover:bg-white hover:text-brand-900">
                               {b}
                             </Link>
                           </li>

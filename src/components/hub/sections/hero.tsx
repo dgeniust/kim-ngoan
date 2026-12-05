@@ -25,6 +25,22 @@ export function BizHero({ slides, stats, primaryCta }: { slides: HeroSlide[]; st
   const [reduced, setReduced] = useState(false);
   const [hidden, setHidden] = useState(false);
   const [lap, setLap] = useState(0); // bumped on every slide change → restarts the progress bar
+  /**
+   * Slides 2…n are mounted only once the page has finished loading and the browser is idle.
+   * They sit on top of slide 1 (hidden by opacity), so even `loading="lazy"` would fetch them at once
+   * and they would compete with slide 1 — the LCP image — for bandwidth.
+   * The first automatic change happens several seconds later, so they are ready in time; a click on
+   * "next" before that mounts that slide as soon as it becomes the active one.
+   */
+  const [restReady, setRestReady] = useState(false);
+  useEffect(() => {
+    const ready = () => setRestReady(true);
+    // requestIdleCallback is missing in older Safari → fall back to a short timeout.
+    const whenIdle = () => (typeof window.requestIdleCallback === "function" ? window.requestIdleCallback(ready, { timeout: 3000 }) : setTimeout(ready, 1500));
+    if (document.readyState === "complete") whenIdle();
+    else window.addEventListener("load", whenIdle, { once: true });
+    return () => window.removeEventListener("load", whenIdle);
+  }, []);
   const lapRef = useRef(0);
   const remaining = useRef(AUTOPLAY);
 
@@ -91,16 +107,18 @@ export function BizHero({ slides, stats, primaryCta }: { slides: HeroSlide[]; st
           const on = i === index;
           return (
             <div key={s.id} aria-hidden={!on} className={cn("absolute inset-0 transition-opacity duration-[1200ms] ease-soft", on ? "opacity-100" : "opacity-0")}>
+              {(i === 0 || on || restReady) && (
               <Image
                 src={s.image}
                 alt={s.alt}
                 fill
                 sizes="100vw"
-                quality={90}
+                quality={82}
                 {...(i === 0 ? { preload: true } : { loading: "lazy" as const })}
                 className={cn("object-cover transition-transform ease-out motion-reduce:transition-none", on && autoplay ? "scale-100 duration-[7000ms]" : "scale-[1.04] duration-[1200ms]")}
                 style={{ objectPosition: s.focus }}
               />
+              )}
             </div>
           );
         })}
@@ -128,7 +146,7 @@ export function BizHero({ slides, stats, primaryCta }: { slides: HeroSlide[]; st
                     on ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-3 opacity-0",
                   )}
                 >
-                  <p className="inline-flex items-center gap-2.5 rounded-full bg-white/10 px-3.5 py-1.5 text-[12px] font-semibold uppercase leading-[1.5] tracking-[0.14em] text-mv-mist">
+                  <p className="inline-flex max-w-full items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-[11px] font-semibold uppercase leading-[1.5] tracking-[0.08em] text-mv-mist sm:gap-2.5 sm:px-3.5 sm:text-[12px] sm:tracking-[0.14em]">
                     <span aria-hidden className="size-2 rounded-full bg-mv-gold-soft" />
                     {s.eyebrow}
                   </p>

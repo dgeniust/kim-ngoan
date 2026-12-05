@@ -2,40 +2,41 @@
 
 import { useState } from "react";
 import { CheckCircle2, Loader2, Send } from "lucide-react";
-import { z } from "zod";
+import * as z from "zod/mini";
 import { useNotify } from "@/hooks/use-notify";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { ContactConsent, ContactHoneypot, useContactSubmit } from "@/components/shared/contact/use-contact-submit";
+import { contactEmailSchema, contactNameSchema, contactPhoneSchema, textSchema } from "@/validations/contact.schema";
 
 const schema = z.object({
-  name: z.string().trim().min(2, "Vui lòng nhập họ tên"),
-  phone: z
-    .string()
-    .trim()
-    .regex(/^(0|\+84)(\s?\d){9}$/, "Số điện thoại không hợp lệ (VD: 0909 123 456)"),
-  email: z.union([z.literal(""), z.string().trim().email("Email không hợp lệ")]),
-  message: z.string().trim().min(10, "Nội dung tối thiểu 10 ký tự"),
+  name: contactNameSchema,
+  phone: contactPhoneSchema,
+  email: contactEmailSchema,
+  message: textSchema(9000, "Nội dung quá dài", { length: 10, message: "Nội dung tối thiểu 10 ký tự" }),
 });
 
 type Values = z.infer<typeof schema>;
 type Errors = Partial<Record<keyof Values, string>>;
 
-/** UI-only: validates on the client and simulates sending. Wire `onSubmit` to an API/server action later. */
+/** Fertilizer contact form: validates in the browser, then sends to `POST /api/v1/contact-messages` (site 1) via `submitContactAction`. */
 export function ContactForm({ defaultMessage = "" }: { defaultMessage?: string }) {
   const [values, setValues] = useState<Values>({ name: "", phone: "", email: "", message: defaultMessage });
   const [errors, setErrors] = useState<Errors>({});
   const [status, setStatus] = useState<"idle" | "sending" | "sent">("idle");
   const n = useNotify();
+  const send = useContactSubmit("phanbon");
 
   const set = (k: keyof Values) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     setValues((v) => ({ ...v, [k]: e.target.value }));
     if (errors[k]) setErrors((er) => ({ ...er, [k]: undefined }));
   };
 
-  async function onSubmit(e: React.FormEvent) {
+  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const form = e.currentTarget; // read before any await: React clears currentTarget after dispatch
     const parsed = schema.safeParse(values);
     if (!parsed.success) {
       const next: Errors = {};
@@ -46,7 +47,13 @@ export function ContactForm({ defaultMessage = "" }: { defaultMessage?: string }
       return;
     }
     setStatus("sending");
-    await new Promise((r) => setTimeout(r, 900));
+    const result = await send(parsed.data, form);
+    if (!result.ok) {
+      setStatus("idle");
+      if (result.field && result.field in values) setErrors({ [result.field]: result.error });
+      n.error("Chưa gửi được lời nhắn", { description: result.error });
+      return;
+    }
     setStatus("sent");
     n.success("Đã gửi yêu cầu", { description: `Kim Ngoan sẽ gọi lại số ${values.phone} trong thời gian sớm nhất.` });
   }
@@ -91,7 +98,8 @@ export function ContactForm({ defaultMessage = "" }: { defaultMessage?: string }
     ) : null;
 
   return (
-    <form onSubmit={onSubmit} noValidate className="space-y-5">
+    <form onSubmit={onSubmit} noValidate className="relative space-y-5">
+      <ContactHoneypot />
       <div className="grid gap-5 sm:grid-cols-2">
         <div className="space-y-2">
           <Label htmlFor="contact-name">
@@ -120,6 +128,7 @@ export function ContactForm({ defaultMessage = "" }: { defaultMessage?: string }
         <Textarea {...field("message")} rows={5} placeholder="Bạn cần tư vấn sản phẩm cho loại cây trồng nào, diện tích bao nhiêu…" />
         {err("message")}
       </div>
+      <ContactConsent className="text-ink" />
       <Button type="submit" variant="sun" size="lg" disabled={status === "sending"} className="w-full sm:w-auto">
         {status === "sending" ? <Loader2 className="animate-spin" /> : <Send />} {status === "sending" ? "Đang gửi…" : "Gửi lời nhắn"}
       </Button>

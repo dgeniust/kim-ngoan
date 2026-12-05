@@ -3,17 +3,25 @@
  * Sources: local files in /public, Unsplash photos and Mixkit clips (see constants/media.ts for licences).
  * Before go-live, download the remote files into /public/phanbon/ and point `src` at them, and swap stock
  * media for real clips of local gardens when available.
+ *
+ * ⚠ Editable in Admin → Nội dung website → "Ảnh & video trang Phân bón". The saved value is stored in the backend under the
+ * common key "web.phanbon.media" and REPLACES the values below on the website (lib/common/registry.ts). These values are
+ * only used until something is saved, or when the backend cannot be reached.
  */
 import { mixkit, unsplash, type MediaVideo } from "./media";
 
 export const PHANBON_MEDIA = {
   /** Full-width hero video (muted loop). */
   heroVideo: {
-    // first clip that loads wins: sunlit terraced paddies, then another terraced-paddy aerial as a fallback
-    sources: [...mixkit(13001), ...mixkit(16132)],
-    poster: unsplash("photo-1730697897511-bafe1f939e6b", 1920),
-    label: "Ruộng lúa bậc thang xanh mướt dưới nắng, quay từ trên cao",
-    credit: "Mixkit #13001 – Aerial view of tiered Indonesian rice paddys in sunlight (fallback #16132)",
+    // our own 39 s edit (public/videos): sunlit terraced paddies → field being irrigated → terraces from above,
+    // 1.2 s cross-fades between scenes and back into the first frame, so the loop never jumps.
+    // Built with ffmpeg from Mixkit #13001, #35854, #16132 (720p). The Mixkit clips are the fallback.
+    sources: ["/videos/pb-hero-720.mp4", "/videos/pb-hero-540.mp4", ...mixkit(13001)],
+    poster: "/videos/pb-hero-poster.jpg",
+    // frame 0 of pb-hero-720.mp4 itself, so it can also be painted while the video loads
+    firstFrame: "/videos/pb-hero-poster.jpg",
+    label: "Ruộng lúa bậc thang dưới nắng, cánh đồng đang được tưới và ruộng bậc thang nhìn từ trên cao",
+    credit: "Mixkit #13001, #35854, #16132 – edited (cross-fades, seamless loop)",
   } satisfies MediaVideo,
   /** "Fertilise right" band. */
   fieldVideo: {
@@ -23,6 +31,18 @@ export const PHANBON_MEDIA = {
     credit: "Mixkit #14733 – Tractor fertilizing the field",
   } satisfies MediaVideo,
 } as const;
+
+/**
+ * "Fertilise right" photo strip: work on the main crops of the area (client request: rubber, pepper, cashew,
+ * coffee). Unsplash photos + the client's own pepper photo. Timings are common practice in the South-East /
+ * Central Highlands, shown as a guide only (the caption says the technician adjusts to the garden).
+ */
+export const FIELD_CROPS = [
+  { crop: "Cà phê", tip: "Bón 3–4 đợt trong mùa mưa", src: unsplash("photo-1772228616071-aa344913b93e", 900), alt: "Nông dân bên xô cà phê chín vừa thu hái" },
+  { crop: "Cao su", tip: "Bón đầu và cuối mùa mưa", src: unsplash("photo-1679321750279-a76a991fe107", 900), alt: "Người làm vườn cạo mủ cây cao su" },
+  { crop: "Hồ tiêu", tip: "Rải quanh gốc trụ, chia nhiều đợt", src: "/tieu.webp", alt: "Chùm tiêu xanh trên trụ tiêu" },
+  { crop: "Điều", tip: "Bón đầu mùa mưa và trước khi ra hoa", src: unsplash("photo-1754449503068-43215deac414", 900), alt: "Trái điều chín còn nguyên hạt" },
+] as const;
 
 /** High-resolution default photos for the crop picker (CMS defaults – see lib/content/default-content.ts). */
 export const CROP_PHOTOS = {
@@ -47,3 +67,6 @@ export const PHANBON_COPY = {
     ],
   },
 } as const;
+
+/** Photos, videos, crop strip and copy as ONE common value ("web.phanbon.media"). */
+export const PHANBON_MEDIA_DEFAULT = { media: PHANBON_MEDIA, fieldCrops: FIELD_CROPS, copy: PHANBON_COPY };

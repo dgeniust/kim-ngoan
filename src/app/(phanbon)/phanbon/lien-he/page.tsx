@@ -1,4 +1,5 @@
 import { getSettings } from "@/lib/settings/server";
+import { isRealEmail } from "@/constants/legal";
 import type { Metadata } from "next";
 import { Clock, Mail, MapPin, Phone } from "lucide-react";
 import { Container } from "@/components/shared/container";
@@ -9,7 +10,8 @@ import { getFertilizerProduct } from "@/lib/products/server";
 import { socialMeta } from "@/lib/seo";
 import { siteNameFor } from "@/lib/site-name";
 import { BrandText } from "@/components/shared/brand-text";
-import { PB_PAGE_IMAGES } from "@/constants/page-heads";
+import { getWebContent } from "@/lib/common/server";
+import { contactPrefill } from "@/constants/product-detail";
 
 const TITLE = "Liên hệ";
 const DESCRIPTION = "Liên hệ Kim Ngoan để đặt hàng và được tư vấn kỹ thuật miễn phí. Địa chỉ, số điện thoại, giờ làm việc và bản đồ chỉ đường.";
@@ -24,14 +26,14 @@ export async function generateMetadata(): Promise<Metadata> {
 
 const WORKING_HOURS = "Thứ 2 – Chủ nhật, 7:00 – 17:00";
 
-export default async function ContactPage({ searchParams }: { searchParams: Promise<{ "san-pham"?: string }> }) {
+export default async function ContactPage({ searchParams }: { searchParams: Promise<{ "san-pham"?: string; "nhu-cau"?: string }> }) {
   const [{ site }, sp] = await Promise.all([getContent(), searchParams]);
   const product = sp["san-pham"] ? await getFertilizerProduct(sp["san-pham"]) : undefined;
   const companyName = (await getSettings()).COMPANY.legalName;
 
   const info = [
     { icon: Phone, label: "Điện thoại", value: site.phone, href: `tel:${site.phone}`, strong: true },
-    { icon: Mail, label: "Email", value: site.email, href: `mailto:${site.email}` },
+    ...(isRealEmail(site.email) ? [{ icon: Mail, label: "Email", value: site.email, href: `mailto:${site.email}` }] : []),
     { icon: MapPin, label: "Địa chỉ", value: site.address },
     { icon: Clock, label: "Giờ làm việc", value: WORKING_HOURS },
   ];
@@ -42,7 +44,7 @@ export default async function ContactPage({ searchParams }: { searchParams: Prom
         title="Liên hệ"
         description="Gọi trực tiếp để được tư vấn ngay, hoặc để lại lời nhắn – kỹ thuật viên sẽ gọi lại cho bạn trong vòng 24 giờ."
         crumbs={[{ label: "Liên hệ" }]}
-        image={PB_PAGE_IMAGES["lien-he"]}
+        image={(await getWebContent("web.pages.heads")).phanbon["lien-he"]}
       />
 
       <Container className="grid gap-12 py-14 md:py-20 lg:grid-cols-[360px_1fr] lg:gap-16">
@@ -81,7 +83,7 @@ export default async function ContactPage({ searchParams }: { searchParams: Prom
             Gửi lời nhắn
           </h2>
           <p className="mb-8 mt-2 text-body text-ink-muted">Các ô có dấu * là bắt buộc.</p>
-          <ContactForm defaultMessage={product ? `Tôi cần tư vấn về sản phẩm: ${product.name}.` : ""} />
+          <ContactForm defaultMessage={contactPrefill(product?.name, sp["nhu-cau"], "phanbon")} />
         </section>
       </Container>
 

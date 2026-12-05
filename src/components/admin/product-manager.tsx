@@ -1,17 +1,22 @@
 "use client";
 
+import { MAX_PRODUCT_IMAGES } from "@/lib/api/constants";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowUpRight, Loader2, Package, Plus, Search, Trash2, X } from "lucide-react";
-import { deleteProductAction, upsertProductAction, type FieldErrors } from "@/app/admin/actions";
+import { ArrowUpRight, Columns2, Eye, Loader2, Monitor, Package, PencilLine, Plus, Search, Smartphone, Trash2, X } from "lucide-react";
+import { Segmented, useWide, WIDE, type PreviewDevice, type PreviewMode } from "./preview/live-preview";
+import { ProductPreviewPane, type ProductPreviewData } from "./product-preview-pane";
+import type { FieldErrors } from "@/app/admin/actions";
+import { deleteProduct, loadProductForEdit, saveProduct, type ProductCore } from "@/lib/admin/backend-writes";
 import { useNotify } from "@/hooks/use-notify";
 import { failure } from "./notify-helpers";
 import { ProductArt } from "@/components/shared/product-art";
 import { SmartImage } from "@/components/shared/smart-image";
 import type { ArtKind } from "@/types/catalog";
-import { ART_KINDS, catalogProductSchema, fertilizerProductSchema } from "@/lib/products/schema";
+import { catalogProductSchema, fertilizerProductSchema } from "@/lib/products/schema";
 import { cn } from "@/lib/utils";
-import { BTN_DANGER, BTN_PRIMARY, BTN_TEXT, ImagesField, LinesField, PageHeader, PairsField, TextField, Toggle } from "./notion-ui";
+import { useSlugCheck } from "@/hooks/use-slug-check";
+import { BTN_DANGER, BTN_PRIMARY, BTN_TEXT, ImagesField, PageHeader, RichTextField, SlugHint, TextField } from "./notion-ui";
 
 export type AdminSite = "phanbon" | "lopxe" | "satthep";
 type Pair = { name: string; value: string };
@@ -22,7 +27,8 @@ export type AdminProduct = {
   categorySlug: string;
   sku: string;
   shortDescription: string;
-  description: string[];
+  /** Long description: rich-text HTML (see components/shared/rich-text). */
+  description: string;
   images?: string[];
   featured?: boolean;
   isNew?: boolean;
@@ -50,9 +56,11 @@ const META: Record<AdminSite, { title: string; noun: string; path: string; descr
   satthep: { title: "Sắt thép", noun: "sản phẩm thép", path: "/satthep/san-pham", description: "Thép xây dựng, thép hình, ống, tôn hiển thị ở chuyên trang /satthep.", dot: "bg-sector-satthep" },
 };
 
+/* TODO(BE): restore together with the commented-out art picker that uses it
 const ART_LABEL: Record<ArtKind, string> = {
   tyre: "Lốp du lịch", "tyre-at": "Lốp địa hình", "tyre-truck": "Lốp tải", rebar: "Thép cây", ibeam: "Thép hình", pipe: "Ống thép", box: "Thép hộp", roofing: "Tôn lợp", coil: "Cuộn", plate: "Tấm",
 };
+*/
 
 // Flat Notion-style label colours, assigned stably per category.
 const TAG_TONES = ["bg-hub-sky-soft text-[#0b5394]", "bg-hub-mint-soft text-[#1a6b46]", "bg-hub-marigold-soft text-[#7a5200]", "bg-hub-coral-soft text-[#9b2c1f]", "bg-[#efe6fb] text-[#5b2a86]", "bg-hub-canvas text-hub-ink/70"];
@@ -63,8 +71,8 @@ function slugify(s: string) {
 
 const blank = (site: AdminSite): AdminProduct =>
   site === "phanbon"
-    ? { slug: "", name: "", categorySlug: "", sku: "", shortDescription: "", description: [], images: [], packing: [], origin: "", ingredients: [], uses: [], usage: [], crops: [] }
-    : { slug: "", name: "", categorySlug: "", sku: "", shortDescription: "", description: [], images: [], brand: "", keySpec: "", specs: [], highlights: [], art: site === "lopxe" ? "tyre" : "rebar" };
+    ? { slug: "", name: "", categorySlug: "", sku: "", shortDescription: "", description: "", images: [], packing: [], origin: "", ingredients: [], uses: [], usage: [], crops: [] }
+    : { slug: "", name: "", categorySlug: "", sku: "", shortDescription: "", description: "", images: [], brand: "", keySpec: "", specs: [], highlights: [], art: site === "lopxe" ? "tyre" : "rebar" };
 
 /** Keeps only the fields of the right product kind before validating / submitting. */
 function payload(site: AdminSite, p: AdminProduct) {
@@ -91,7 +99,11 @@ function Thumb({ p, className }: { p: AdminProduct; className?: string }) {
   );
 }
 
-export function ProductManager({ site, products, categories, brands }: { site: AdminSite; products: AdminProduct[]; categories: { slug: string; name: string }[]; brands: string[] }) {
+/**
+ * Product database of one site (list + editor). `preview` carries what the live preview needs besides the
+ * form (company settings, categories with their parents) – see product-preview-pane.tsx.
+ */
+export function ProductManager({ site, products, categories, brands, preview }: { site: AdminSite; products: AdminProduct[]; categories: { slug: string; name: string }[]; brands: string[]; preview: ProductPreviewData }) {
   const meta = META[site];
   const router = useRouter();
   const [view, setView] = useState<"all" | "featured" | "new">("all");
@@ -100,6 +112,7 @@ export function ProductManager({ site, products, categories, brands }: { site: A
   const [editing, setEditing] = useState<{ original: string | null; data: AdminProduct } | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<AdminProduct | null>(null);
   const [deleting, startDelete] = useTransition();
+  const [opening, setOpening] = useState<string | null>(null);
   const n = useNotify({ record: true });
 
   const catName = useMemo(() => new Map(categories.map((c) => [c.slug, c.name])), [categories]);
@@ -121,23 +134,34 @@ export function ProductManager({ site, products, categories, brands }: { site: A
     { id: "new" as const, label: "Mới", n: products.filter((p) => p.isNew).length },
   ];
 
-  async function undo(p: AdminProduct, at: number) {
-    const res = await n.promise(upsertProductAction(site, payload(site, p), null, at), {
-      loading: { title: "Đang khôi phục sản phẩm…", description: p.name },
-      success: { title: "Đã khôi phục sản phẩm", description: `“${p.name}” đã hiện lại trên chuyên trang ${meta.title}`, link: { label: "Xem trên web", href: `${meta.path}/${p.slug}`, external: true } },
-      error: failure("Không khôi phục được sản phẩm"),
-    });
-    if (res?.ok) router.refresh();
+  /**
+   * Open the editor with the FULL backend product. The list (`GET /products`) only has `short_description`;
+   * the long description is read from the detail API first, otherwise the form would open with an empty
+   * long description and saving would erase it on the backend.
+   */
+  async function openEdit(p: AdminProduct) {
+    if (opening) return;
+    setOpening(p.slug);
+    try {
+      const res = await loadProductForEdit(site, p.slug);
+      if (res.ok) setEditing({ original: p.slug, data: { ...structuredClone(p), ...res.product } });
+      else n.error("Chưa mở được sản phẩm", { description: res.error, record: false });
+    } catch {
+      n.error("Chưa mở được sản phẩm", { description: "Mất kết nối tới máy chủ. Kiểm tra mạng rồi thử lại.", record: false });
+    } finally {
+      setOpening(null);
+    }
   }
 
   function remove() {
     if (!confirmDelete) return;
     const target = confirmDelete;
-    const at = products.findIndex((p) => p.slug === target.slug);
     startDelete(async () => {
-      const res = await n.promise(deleteProductAction(site, target.slug), {
+      // No "undo": the backend deletes the product together with its images in the bucket (doc §4 DELETE),
+      // so a re-created product could neither get its images nor (from the list) its long description back.
+      const res = await n.promise(deleteProduct(site, target.slug), {
         loading: { title: "Đang xoá sản phẩm…", description: target.name },
-        success: { title: "Đã xoá sản phẩm", description: `“${target.name}” đã gỡ khỏi chuyên trang ${meta.title}`, action: { label: "Hoàn tác", onClick: () => undo(target, at) }, duration: 10000 },
+        success: { title: "Đã xoá sản phẩm", description: `“${target.name}” đã gỡ khỏi chuyên trang ${meta.title}` },
         error: failure("Chưa xoá được sản phẩm"),
       });
       setConfirmDelete(null);
@@ -210,12 +234,13 @@ export function ProductManager({ site, products, categories, brands }: { site: A
               {rows.map((p, i) => (
                 <tr key={p.slug} data-tour={i === 0 ? "db-row" : undefined} className="group border-b border-hub-line transition-colors hover:bg-hub-ink/[0.025]">
                   <td className="py-2 pl-1 pr-3">
-                    <button type="button" onClick={() => setEditing({ original: p.slug, data: structuredClone(p) })} className="flex w-full items-center gap-3 text-left">
+                    <button type="button" onClick={() => openEdit(p)} disabled={opening !== null} aria-busy={opening === p.slug} className="flex w-full items-center gap-3 text-left disabled:cursor-wait">
                       <Thumb p={p} className="size-10" />
-                      <span className="min-w-0">
+                      <span className="min-w-0 flex-1">
                         <span className="block truncate font-medium text-hub-ink underline-offset-2 group-hover:underline">{p.name}</span>
                         <span className="block truncate text-[12px] text-hub-ink/45">/{p.slug}</span>
                       </span>
+                      {opening === p.slug && <Loader2 className="size-4 shrink-0 animate-spin text-hub-ink/50" aria-label="Đang tải chi tiết" />}
                     </button>
                   </td>
                   <td className="px-3 py-2">
@@ -268,6 +293,8 @@ export function ProductManager({ site, products, categories, brands }: { site: A
           initial={editing.data}
           categories={categories}
           brands={brands}
+          others={products}
+          preview={preview}
           onClose={() => setEditing(null)}
           onDelete={(p) => setConfirmDelete(p)}
           onSaved={() => {
@@ -312,7 +339,15 @@ function PropRow({ label, children, error, tour }: { label: string; children: Re
 }
 const PROP_INPUT = "w-full rounded-md px-2 py-1.5 text-sm text-hub-ink outline-none transition-colors placeholder:text-hub-ink/30 hover:bg-hub-ink/[0.04] focus:bg-hub-paper focus:shadow-[0_0_0_1px_var(--color-hub-blue),0_0_0_4px_var(--color-hub-blue-tint)] aria-[invalid=true]:shadow-[0_0_0_1px_#d1242f]";
 
-function ProductPeek({ site, original, initial, categories, brands, onClose, onDelete, onSaved }: { site: AdminSite; original: string | null; initial: AdminProduct; categories: { slug: string; name: string }[]; brands: string[]; onClose: () => void; onDelete: (p: AdminProduct) => void; onSaved: () => void }) {
+function ProductPeek({ site, original, initial, categories, brands: _brands /* TODO(BE): brand datalist */, others, preview, onClose, onDelete, onSaved }: { site: AdminSite; original: string | null; initial: AdminProduct; categories: { slug: string; name: string }[]; brands: string[]; others: AdminProduct[]; preview: ProductPreviewData; onClose: () => void; onDelete: (p: AdminProduct) => void; onSaved: () => void }) {
+  // write / split (form + live preview) / preview only; split needs a wide screen, so it starts there on desktops
+  const wide = useWide();
+  const [mode, setMode] = useState<PreviewMode>(() => (typeof window !== "undefined" && window.innerWidth >= WIDE ? "split" : "edit"));
+  const [device, setDevice] = useState<PreviewDevice>("desktop");
+  const [focusAnchor, setFocusAnchor] = useState<{ anchor: string; at: number } | null>(null);
+  const shown = mode === "split" && !wide ? "edit" : mode;
+  const showEditor = shown !== "preview";
+  const showPreview = shown !== "edit";
   const [p, setP] = useState(initial);
   const [slugTouched, setSlugTouched] = useState(original !== null);
   const [showErrors, setShowErrors] = useState(false);
@@ -322,6 +357,8 @@ function ProductPeek({ site, original, initial, categories, brands, onClose, onD
   const n = useNotify({ record: true });
   const meta = META[site];
   const dirty = JSON.stringify(p) !== JSON.stringify(initial);
+  // advisory slug check (GET /admin/products/check-slug); skipped while the slug equals the original one
+  const slugStatus = useSlugCheck("products", p.slug, original ?? undefined);
   const errors = showErrors ? { ...validate(site, p), ...serverErrors } : {};
 
   useEffect(() => {
@@ -346,6 +383,7 @@ function ProductPeek({ site, original, initial, categories, brands, onClose, onD
 
   function save() {
     const local = validate(site, p);
+    if (slugStatus === "taken") local.slug = "Đường dẫn đã tồn tại – hãy chọn đường dẫn khác";
     const count = Object.keys(local).length;
     if (count) {
       setShowErrors(true);
@@ -353,7 +391,7 @@ function ProductPeek({ site, original, initial, categories, brands, onClose, onD
       return;
     }
     start(async () => {
-      const res = await n.promise(upsertProductAction(site, payload(site, p), original), {
+      const res = await n.promise(saveProduct(site, payload(site, p) as ProductCore, original), {
         loading: { title: original ? "Đang lưu thay đổi…" : "Đang thêm sản phẩm…", description: p.name },
         success: {
           title: original ? "Đã lưu thay đổi" : "Đã thêm sản phẩm mới",
@@ -383,12 +421,13 @@ function ProductPeek({ site, original, initial, categories, brands, onClose, onD
   });
 
   const err = (k: string) => errors[k];
-  const isCatalog = site !== "phanbon";
+  // TODO(BE): restore together with the commented-out UI that uses it
+  // const isCatalog = site !== "phanbon";
 
   return (
     <div className="fixed inset-0 z-50">
       <button type="button" aria-label="Đóng" onClick={close} className="absolute inset-0 animate-fade bg-black/20" />
-      <aside data-tour="peek" data-mode={original ? "edit" : "new"} role="dialog" aria-modal="true" aria-label={original ? `Sửa ${initial.name}` : "Thêm sản phẩm"} className="absolute inset-y-0 right-0 flex w-full max-w-[680px] animate-[peek_.24s_cubic-bezier(.2,.8,.2,1)] flex-col border-l border-hub-line bg-hub-paper shadow-[-8px_0_32px_rgb(0_0_0/0.08)]">
+      <aside data-tour="peek" data-mode={original ? "edit" : "new"} role="dialog" aria-modal="true" aria-label={original ? `Sửa ${initial.name}` : "Thêm sản phẩm"} className={cn("absolute inset-y-0 right-0 flex w-full animate-[peek_.24s_cubic-bezier(.2,.8,.2,1)] flex-col border-l border-hub-line bg-hub-paper shadow-[-8px_0_32px_rgb(0_0_0/0.08)] transition-[max-width] duration-300", showPreview ? "max-w-[1680px]" : "max-w-[680px]")}>
         {/* header bar */}
         <div data-tour="peek-head" className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-hub-line px-3">
           <div className="flex min-w-0 items-center gap-1.5 text-sm text-hub-ink/55">
@@ -400,14 +439,44 @@ function ProductPeek({ site, original, initial, categories, brands, onClose, onD
             <span aria-hidden>/</span>
             <span className="truncate text-hub-ink">{original ? "Sửa sản phẩm" : "Sản phẩm mới"}</span>
           </div>
-          {original && (
-            <a href={`${meta.path}/${original}`} target="_blank" rel="noopener" className={cn(BTN_TEXT, "h-8 px-2.5")}>
-              Mở trên web <ArrowUpRight />
-            </a>
-          )}
+          <div className="flex items-center gap-2">
+            <Segmented
+              label="Chế độ soạn"
+              value={shown}
+              onChange={setMode}
+              options={[
+                { value: "edit", label: "Soạn", icon: PencilLine },
+                ...(wide ? [{ value: "split" as const, label: "Chia đôi", icon: Columns2 }] : []),
+                { value: "preview", label: "Xem trước", icon: Eye },
+              ]}
+            />
+            {showPreview && (
+              <Segmented
+                label="Khổ màn hình xem trước"
+                value={device}
+                onChange={setDevice}
+                iconOnly
+                options={[
+                  { value: "desktop", label: "Máy tính", icon: Monitor },
+                  { value: "mobile", label: "Điện thoại", icon: Smartphone },
+                ]}
+              />
+            )}
+            {original && (
+              <a href={`${meta.path}/${original}`} target="_blank" rel="noopener" className={cn(BTN_TEXT, "hidden h-8 px-2.5 xl:inline-flex")}>
+                Mở trên web <ArrowUpRight />
+              </a>
+            )}
+          </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto overscroll-contain px-6 pb-10 pt-8 sm:px-10">
+        <div className="flex min-h-0 flex-1">
+        {showEditor && (
+        <div
+          // tell the preview which part of the page is being edited (it scrolls there)
+          onFocusCapture={(e) => setFocusAnchor({ anchor: (e.target as HTMLElement).closest("[data-preview-anchor]")?.getAttribute("data-preview-anchor") ?? "top", at: Date.now() })}
+          className={cn("overflow-y-auto overscroll-contain px-6 pb-10 pt-8 sm:px-10", showPreview ? "w-[min(640px,42%)] shrink-0 border-r border-hub-line" : "flex-1")}
+        >
           <Thumb p={p} className="size-16 rounded-xl" />
           <label className="sr-only" htmlFor="peek-title">Tên sản phẩm</label>
           <textarea
@@ -443,6 +512,7 @@ function ProductPeek({ site, original, initial, categories, brands, onClose, onD
                   className={cn(PROP_INPUT, "pl-0.5")}
                 />
               </div>
+              <SlugHint status={slugStatus} />
             </PropRow>
             <div data-tour="peek-props" className="space-y-1">
             <PropRow label="Danh mục" error={err("categorySlug")}>
@@ -453,6 +523,7 @@ function ProductPeek({ site, original, initial, categories, brands, onClose, onD
                 ))}
               </select>
             </PropRow>
+            {/* TODO(BE): SKU, brand, key spec (tyres/steel) and origin (fertilizer) are not stored by the backend yet
             <PropRow label="Mã sản phẩm" error={err("sku")}>
               <input value={p.sku} aria-label="Mã sản phẩm" aria-invalid={err("sku") ? true : undefined} onChange={(e) => set("sku")(e.target.value)} placeholder="VD: KN-001" className={PROP_INPUT} />
             </PropRow>
@@ -471,14 +542,17 @@ function ProductPeek({ site, original, initial, categories, brands, onClose, onD
                 <input value={p.origin ?? ""} aria-label="Xuất xứ" onChange={(e) => set("origin")(e.target.value)} placeholder="VD: Việt Nam" className={PROP_INPUT} />
               </PropRow>
             )}
+            */}
             </div>
           </div>
 
           <div className="mt-6 space-y-6">
+            {/* TODO(BE): "featured" / "new" flags are not stored by the backend yet
             <div data-tour="peek-flags" className="grid gap-2 sm:grid-cols-2">
               <Toggle label="Bán chạy" hint="Lên khối nổi bật" checked={!!p.featured} onChange={set("featured")} />
               <Toggle label="Hàng mới" hint="Gắn nhãn “Mới”" checked={!!p.isNew} onChange={set("isNew")} />
             </div>
+            */}
 
             {/* two descriptions: SHORT (card + top of the detail page) and LONG (the "Chi tiết sản phẩm" block) */}
             <div data-tour="peek-short" className="space-y-6">
@@ -491,14 +565,19 @@ function ProductPeek({ site, original, initial, categories, brands, onClose, onD
                 error={err("shortDescription")}
                 hint={`${p.shortDescription.length}/${SHORT_MAX} ký tự · 1–2 câu, hiện trên thẻ sản phẩm và đầu trang chi tiết${p.shortDescription.length > SHORT_MAX ? " – nên rút gọn" : ""}`}
               />
-              <LinesField
+              <div data-preview-anchor="description">
+              <RichTextField
                 label="Mô tả chi tiết (dài)"
                 value={p.description}
                 onChange={set("description")}
-                hint="Hiện ở khối “Chi tiết sản phẩm” cuối trang. Mỗi dòng là một đoạn văn – nên viết 2–4 đoạn: dùng cho việc gì, điểm mạnh, lưu ý khi chọn hoặc đặt hàng."
+                error={err("description")}
+                placeholder="Giới thiệu sản phẩm, công dụng, cách dùng, thông số… Dùng thanh công cụ để chèn tiêu đề, danh sách, bảng hoặc ảnh."
+                hint="Hiện ở khối “Chi tiết sản phẩm” trên trang sản phẩm (mô tả dài tự thu gọn, khách bấm “Xem thêm” để đọc hết). Chèn ảnh: nút ảnh → Tải ảnh từ máy (tự nén, tối đa ~3 ảnh) hoặc dán link."
               />
+              </div>
             </div>
 
+            {/* TODO(BE): illustration kind is not stored by the backend yet (a default per site is used)
             {isCatalog && (
               <fieldset data-tour="peek-art">
                 <legend className="mb-1.5 text-[13px] font-medium text-hub-ink/75">Hình minh hoạ (dùng khi chưa có ảnh chụp)</legend>
@@ -512,11 +591,14 @@ function ProductPeek({ site, original, initial, categories, brands, onClose, onD
                 </div>
               </fieldset>
             )}
+            */}
 
             <div data-tour="peek-images">
-            <ImagesField label={site === "phanbon" ? "Ảnh sản phẩm *" : "Ảnh chụp thật (tuỳ chọn)"} value={p.images ?? []} onChange={set("images")} error={err("images")} />
+            <ImagesField upload max={MAX_PRODUCT_IMAGES} label={site === "phanbon" ? "Ảnh sản phẩm" : "Ảnh chụp thật (tuỳ chọn)"} value={p.images ?? []} onChange={set("images")} error={err("images")} />
             </div>
 
+            {/* TODO(BE): specs, highlights (tyres/steel) and ingredients, packing, uses, usage, crops (fertilizer)
+                are not stored by the backend yet
             {isCatalog ? (
               <>
                 <div data-tour="peek-details">
@@ -535,7 +617,12 @@ function ProductPeek({ site, original, initial, categories, brands, onClose, onD
                 <LinesField label="Cây trồng phù hợp" value={p.crops ?? []} onChange={set("crops")} />
               </>
             )}
+            */}
           </div>
+        </div>
+
+        )}
+        {showPreview && <ProductPreviewPane site={site} draft={p} originalSlug={original} others={others} data={preview} device={device} focus={focusAnchor} />}
         </div>
 
         {/* footer bar */}

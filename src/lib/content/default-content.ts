@@ -12,7 +12,7 @@ export const defaultContent: SiteContent = {
     slogan: "Đại lý phân bón - Vì mùa màng bội thu",
     logo: "",
     phone: "123456789",
-    email: "kimngoan@example.com",
+    email: "kimngoanpb@gmail.com",
     address: "Tổ 3, Ấp 2, Quốc Lộ 13, Xã Thành Tâm, Huyện Chơn Thành, Tỉnh Bình Phước",
     facebook: "https://facebook.com",
     seoTitle: "Công ty TNHH Kim Ngoan – Đại lý phân bón & thuốc BVTV",
@@ -24,7 +24,6 @@ export const defaultContent: SiteContent = {
     { label: "Sản phẩm", href: "/phanbon/san-pham" },
     { label: "Dịch vụ", href: "/phanbon/dich-vu" },
     { label: "Tin tức", href: "/phanbon/tin-tuc" },
-    { label: "Giới thiệu", href: "/phanbon/gioi-thieu" },
     { label: "Liên hệ", href: "/phanbon/lien-he" },
   ],
   hero: {
@@ -104,7 +103,8 @@ export const defaultContent: SiteContent = {
       "Với phương châm \"Chất lượng tạo nên niềm tin\", chúng tôi luôn nỗ lực mang đến những sản phẩm tốt nhất, dịch vụ chuyên nghiệp và giải pháp nông nghiệp hiệu quả cho mọi nhà nông.",
     ],
     ctaLabel: "Câu chuyện Kim Ngoan",
-    ctaHref: "/phanbon/gioi-thieu",
+    // the fertilizer "Giới thiệu" page was removed (09/12/2026) → the company story on the hub home page
+    ctaHref: "/#gioi-thieu",
     highlights: [
       { icon: "ShieldCheck", title: "Uy tín lâu năm" },
       { icon: "Sprout", title: "Sản phẩm đa dạng" },
@@ -131,8 +131,7 @@ export const defaultContent: SiteContent = {
       { label: "Sản phẩm", href: "/phanbon/san-pham" },
       { label: "Dịch vụ", href: "/phanbon/dich-vu" },
       { label: "Tin tức", href: "/phanbon/tin-tuc" },
-      { label: "Giới thiệu", href: "/phanbon/gioi-thieu" },
-      { label: "Liên hệ", href: "/phanbon/lien-he" },
+        { label: "Liên hệ", href: "/phanbon/lien-he" },
     ],
   },
 };

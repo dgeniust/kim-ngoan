@@ -271,6 +271,14 @@ real backend with `KN_ADMIN_USER=… KN_ADMIN_PASS=… node tools/api-smoke/chec
 Public reads are cached with tags (`products`/`news` 1 h, `common` 300 s, `categories` 600 s) and expired right
 after every admin write (the browser asks the website through the token-checked `refreshPublicCacheAction`).
 
+**Search** (`lib/search/server.ts`): done by the backend – `GET /api/v1/products?name=` and `GET /api/v1/news?title=`
+(case-insensitive "contains"). Only the shown page is requested, both lists in parallel, each answer cached with
+the `products`/`news` tags (an admin save refreshes it). Used by `/phanbon/tim-kiem` (tabs + pagination) and the
+`?q=` search of `/lopxe/san-pham`, `/satthep/san-pham`. The backend is not accent-insensitive ("phan bon" ≠ "Phân bón"):
+only when it finds nothing, an accent-insensitive word match on the cached lists is shown, labelled "gần đúng"
+(`ACCENT_FALLBACK`). Search forms use `next/form` (client-side navigation, no full reload). Every header (hub, Phân bón, Lốp xe, Sắt thép) has a search-as-you-type panel (`components/shared/search/site-search.tsx` + `lib/search/live.ts`: the browser calls the backend directly, debounced 250 ms, aborted when outdated, ≥ 2 chars, Ctrl/⌘+K or `/`); the hub has `/tim-kiem` across the three sites. Product groups of the fertilizer page and the hub "Sản phẩm" menu come from the backend categories (`lib/products/category-groups.ts`, `lib/hub/nav.server.ts`). What still uses sample data or hard-coded values: [`docs/CHECKLIST-MOCK-HARDCODE.md`](./docs/CHECKLIST-MOCK-HARDCODE.md). The admin lists keep
+their instant in-browser filter (all items are already loaded there).
+
 **Product label (`flag`)**: free text ≤ 100 chars set in the admin product form (suggestions: *Bán chạy, Hàng mới,
 Nổi bật, Khuyến mãi, Chính hãng, Sắp hết hàng*). Drawn by `components/shared/product-flag.tsx` in the top-left corner of
 every product card and of the detail photo; colour by meaning (orange popular, green new, red promotion…). Labelled

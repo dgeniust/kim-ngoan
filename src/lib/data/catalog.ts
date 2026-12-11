@@ -1,7 +1,11 @@
 import "server-only";
 import { cache } from "react";
-import { fetchCategories, toCatalogCategories } from "@/lib/backend/catalog.server";
-import { getCatalogProduct, getCatalogProducts } from "@/lib/products/server";
+import { fetchCategories, fetchCategoryScope, toCatalogCategories, toCatalogProduct } from "@/lib/backend/catalog.server";
+import { pageProducts } from "@/lib/products/paging.server";
+import { localPage, type Page } from "@/lib/pagination/core";
+import type { ProductListItem } from "@/types/api";
+import { getCatalogProduct, getCatalogProducts, queryCatalogProducts } from "@/lib/products/server";
+import type { ProductFilter } from "@/lib/products/filters";
 import type { CatalogSite } from "@/lib/verticals";
 import { searchCatalogProducts } from "@/lib/search/server";
 import type { CatalogCategory, CatalogProduct } from "@/types/catalog";
@@ -16,24 +20,38 @@ export const getCategories = cache(async (site: CatalogSite): Promise<CatalogCat
 /** One tyre/steel category by slug, or `undefined`. */
 export const getCategory = async (site: CatalogSite, slug: string) => (await getCategories(site)).find((c) => c.slug === slug);
 
-/** A category slug plus all its descendants – the backend filters by the exact category only (doc §1.6). */
-function scopeOf(categories: CatalogCategory[], slug: string): string[] {
-  const out = [slug];
-  for (let i = 0; i < out.length; i++) for (const c of categories) if (c.parent === out[i] && !out.includes(c.slug)) out.push(c.slug);
-  return out;
-}
-
 /**
- * Products of a catalog site, optionally filtered.
- * Input: `category` (that category AND its descendants – the backend only filters one exact category),
- * `brand`, and `q` (cleaned search text: searched BY THE BACKEND on the product name, lib/search/server.ts).
- * Output: the matching products in backend order (newest update first); `approximate` when the backend found
- * nothing and accent-insensitive close matches are shown instead.
+ * One page of products of a catalog site for the listing page (backend page envelope, published only).
+ * - label, sort, search text (`name`) and category (+ sub-categories) go through the page source
+ *   (lib/products/paging.server.ts);
+ * - `brand` has no backend field yet (TODO(BE)): with a brand the list is filtered and cut here;
+ * - when a search finds nothing, accent-insensitive close matches are shown instead (`approximate`), cut here.
  */
-export async function findProducts(site: CatalogSite, filter: { category?: string; brand?: string; q?: string } = {}): Promise<{ items: CatalogProduct[]; approximate: boolean }> {
-  const scope = filter.category ? scopeOf(await getCategories(site), filter.category) : null;
-  const { items, approximate } = filter.q ? await searchCatalogProducts(site, filter.q) : { items: await getCatalogProducts(site), approximate: false };
-  return { items: items.filter((p) => (!scope || scope.includes(p.categorySlug)) && (!filter.brand || p.brand === filter.brand)), approximate };
+export async function findProducts(
+  site: CatalogSite,
+  opts: { category?: string; brand?: string; q?: string; filter: ProductFilter; page: number; perPage: number },
+): Promise<Page<CatalogProduct> & { approximate: boolean }> {
+  const map = (p: ProductListItem) => toCatalogProduct(site, p);
+  if (!opts.brand) {
+    const exact = await pageProducts(site, { filter: opts.filter, category: opts.category, name: opts.q, page: opts.page, perPage: opts.perPage }, map);
+    if (!opts.q || exact.total > 0) return { ...exact, approximate: false };
+  }
+  // brand filter or close matches: the full list is needed
+  const [scope, exact] = await Promise.all([
+    opts.category ? fetchCategoryScope(site, opts.category) : Promise.resolve(undefined),
+    queryCatalogProducts(site, opts.filter, opts.q),
+  ]);
+  let items = exact;
+  let approximate = false;
+  if (opts.q && exact.length === 0) {
+    const close = await searchCatalogProducts(site, opts.q);
+    const flag = opts.filter.flag?.toLocaleLowerCase("vi");
+    items = close.items.filter((p) => !flag || (p.flag ?? "").toLocaleLowerCase("vi").includes(flag));
+    if (opts.filter.sort === "ten") items = [...items].sort((x, y) => (opts.filter.order === "tang" ? 1 : -1) * x.name.localeCompare(y.name, "vi"));
+    approximate = close.approximate && items.length > 0;
+  }
+  const visible = items.filter((p) => (!scope || scope.includes(p.categorySlug)) && (!opts.brand || p.brand === opts.brand));
+  return { ...localPage(visible, opts.page, opts.perPage), approximate };
 }
 
 /** Every published product of a catalog site (home-page teasers, counts). */

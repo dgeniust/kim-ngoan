@@ -3,7 +3,8 @@ import { cache } from "react";
 import type { CatalogProduct } from "@/types/catalog";
 import type { Product } from "@/types/phanbon";
 import type { CatalogSite } from "@/lib/verticals";
-import { fetchAllProducts, fetchProduct, isPublished, toCatalogProduct, toFertilizerProduct } from "@/lib/backend/catalog.server";
+import { fetchAllProducts, fetchProduct, fetchProductsBy, isPublished, toCatalogProduct, toFertilizerProduct } from "@/lib/backend/catalog.server";
+import { toBackendSort, type ProductFilter } from "./filters";
 
 /**
  * Product access for the three sector sites — backend only (`GET /api/v1/products`, `/products/{slug}`).
@@ -19,8 +20,6 @@ export type ProductSite = "phanbon" | CatalogSite;
 /** Every PUBLISHED fertilizer product. List items have no long description (the detail page loads it). */
 export const getFertilizerProducts = cache(async (): Promise<Product[]> => (await fetchAllProducts("phanbon")).filter(isPublished).map(toFertilizerProduct));
 
-/** Admin: every fertilizer product, drafts included (`published: false`). */
-export const getAdminFertilizerProducts = cache(async (): Promise<Product[]> => (await fetchAllProducts("phanbon")).map(toFertilizerProduct));
 
 /** One fertilizer product with its full description, `undefined` on 404. */
 export const getFertilizerProduct = cache(async (slug: string): Promise<Product | undefined> => {
@@ -33,11 +32,33 @@ export const getCatalogProducts = cache(async (site: CatalogSite): Promise<Catal
   (await fetchAllProducts(site)).filter(isPublished).map((p) => toCatalogProduct(site, p)),
 );
 
-/** Admin: every product of a tyre/steel site, drafts included. */
-export const getAdminCatalogProducts = cache(async (site: CatalogSite): Promise<CatalogProduct[]> => (await fetchAllProducts(site)).map((p) => toCatalogProduct(site, p)));
 
 /** One tyre/steel product with its full description, `undefined` on 404. */
 export const getCatalogProduct = cache(async (site: CatalogSite, slug: string): Promise<CatalogProduct | undefined> => {
   const be = await fetchProduct(site, slug);
   return be && isPublished(be) ? toCatalogProduct(site, be) : undefined; // a draft is a 404 for visitors
+});
+
+/* ------------------------------ filtered lists ------------------------------ */
+
+/** PUBLISHED tyre/steel products matching a listing filter (full list, for brand filter / close matches); `name` = backend name search (`?name=`) combined with the filter. */
+export async function queryCatalogProducts(site: CatalogSite, filter: ProductFilter, name?: string): Promise<CatalogProduct[]> {
+  return (await fetchProductsBy(site, { flag: filter.flag, name, ...toBackendSort(filter) })).filter(isPublished).map((p) => toCatalogProduct(site, p));
+}
+
+/**
+ * Labels used by the PUBLISHED products of a site, with how many products carry each (most used first), for the
+ * label filter. Labels are free text: the same word with different case/spacing counts as one.
+ */
+export const getFlagOptions = cache(async (site: ProductSite): Promise<{ flag: string; count: number }[]> => {
+  const counts = new Map<string, { flag: string; count: number }>();
+  for (const p of await fetchAllProducts(site)) {
+    const flag = p.flag.trim();
+    if (!flag || !isPublished(p)) continue;
+    const key = flag.toLocaleLowerCase("vi");
+    const hit = counts.get(key);
+    if (hit) hit.count++;
+    else counts.set(key, { flag, count: 1 });
+  }
+  return [...counts.values()].sort((a, b) => b.count - a.count || a.flag.localeCompare(b.flag, "vi"));
 });
